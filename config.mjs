@@ -7,7 +7,9 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 
-export const DEFAULT_CLIENT = 'web_embedded';
+// YouTube 已对多数会话启用 SABR-only：需要 JS challenge 的 web 系 client
+// 拿不到媒体流（只剩 storyboard）。client_android + PO Token 是当前最稳的组合。
+export const DEFAULT_CLIENT = 'client_android';
 export const DEFAULT_PORT = 8765;
 
 /* ---------------- 配置文件 ---------------- */
@@ -101,6 +103,99 @@ export function resolveFfmpeg(env = process.env) {
   return findOnPath('ffmpeg', env)
     || (fs.existsSync('/opt/homebrew/bin/ffmpeg') ? '/opt/homebrew/bin/ffmpeg' : null)
     || (fs.existsSync('/usr/local/bin/ffmpeg') ? '/usr/local/bin/ffmpeg' : null);
+}
+
+/**
+ * 找 deno。yt-dlp 的 web/web_embedded 客户端需要 deno 解 YouTube JS challenge；
+ * 从 launchd/启动台拉起时 PATH 精简（无 /opt/homebrew/bin），必须显式发现。
+ */
+export function resolveDeno(env = process.env, home = os.homedir()) {
+  if (env.DENO_BIN) {
+    const p = path.isAbsolute(env.DENO_BIN) ? env.DENO_BIN : findOnPath(env.DENO_BIN, env);
+    if (p && isExecutable(p)) return p;
+  }
+  const fromPath = findOnPath('deno', env);
+  if (fromPath) return fromPath;
+  // DENO_CANDIDATES='' 可关闭默认路径探测（供测试隔离环境用）
+  if (env.DENO_CANDIDATES === '') return null;
+  return [
+    '/opt/homebrew/bin/deno',
+    '/usr/local/bin/deno',
+    path.join(home, '.deno', 'bin', 'deno'),
+    path.join(home, '.local', 'bin', 'deno'),
+  ].find(isExecutable) || null;
+}
+
+/**
+ * 检测 bgutil-ytdlp-pot-provider 插件是否可用（PO Token provider）。
+ * 正常安装在 yt-dlp 的 site-packages/yt_dlp_plugins 下，yt-dlp 会自动加载。
+ * 这里只判断目录/文件存在，供是否追加 pot_provider 参数用。
+ */
+export function hasBgutilPlugin(env = process.env, home = os.homedir()) {
+  if (env.BGUTIL_POT === '0') return false;
+  if (env.BGUTIL_POT === '1') return true;
+  const candidates = [
+    path.join(home, '.pyenv', 'versions'),
+    path.join(home, 'bgutil-ytdlp-pot-provider', 'plugin', 'yt_dlp_plugins'),
+  ];
+  // pyenv 各版本 site-packages 下找 yt_dlp_plugins/extractor/getpot_bgutil*.py
+  try {
+    for (const v of fs.readdirSync(candidates[0])) {
+      const p = path.join(candidates[0], v, 'lib');
+      const found = findGetpotRecursive(p);
+      if (found) return true;
+    }
+  } catch { /* no pyenv */ }
+  return fs.existsSync(candidates[1]);
+}
+
+function findGetpotRecursive(base) {
+  try {
+    for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const full = path.join(base, entry.name);
+      if (entry.name === 'yt_dlp_plugins') {
+        const ext = path.join(full, 'extractor');
+        if (fs.existsSync(ext) && fs.readdirSync(ext).some((f) => /^getpot_bgutil.*\.py$/.test(f))) {
+          return true;
+        }
+      }
+      if (entry.name === 'site-packages' || entry.name === 'lib') {
+        if (findGetpotRecursive(full)) return true;
+      }
+    }
+  } catch { /* ignore */ }
+  return false;
+}
+
+/**
+ * 生成 --extractor-args 的值。需要 PO Token 的 client 且 bgutil 可用时，
+ * 追加 pot_provider=bgutil:script-deno，否则只带 player_client。
+ */
+export function buildExtractorArgs(client = DEFAULT_CLIENT, env = process.env, home = os.homedir()) {
+  const c = sanitizeClient(client);
+  const base = `youtube:player_client=${c}`;
+  // 这些 client 的媒体流需要 PO Token（SABR）
+  const needsPot = /android|ios|safari|mweb|tvembedded/i.test(c);
+  if (needsPot && hasBgutilPlugin(env, home)) {
+    return `${base};pot_provider=bgutil:script-deno`;
+  }
+  return base;
+}
+
+/**
+ * 构造 yt-dlp 子进程的环境：把 deno 所在目录补进 PATH。
+ * 关键：不是改全局 process.env，只影响 spawn 出去的 yt-dlp 进程。
+ */
+export function ytDlpChildEnv(env = process.env, home = os.homedir()) {
+  const child = { ...env };
+  const deno = resolveDeno(env, home);
+  if (!deno) return child;
+  const dir = path.dirname(deno);
+  const sep = process.platform === 'win32' ? ';' : ':';
+  const parts = String(child.PATH || '').split(sep).filter(Boolean);
+  if (!parts.includes(dir)) child.PATH = [dir, ...parts].join(sep);
+  return child;
 }
 
 /* ---------------- 配置加载 ---------------- */
@@ -217,7 +312,7 @@ export function buildCopyCommand({ urls, outDir, client = DEFAULT_CLIENT, allowP
   const head = [
     'yt-dlp --ignore-config \\',
     '  -x --audio-format mp3 --audio-quality 0 \\',
-    `  --extractor-args ${q(`youtube:player_client=${client}`)} \\`,
+    `  --extractor-args ${q(buildExtractorArgs(client))} \\`,
   ];
   if (!allowPlaylist) head.push('  --no-playlist \\');
   head.push(`  -o ${q(outputTemplate(outDir))} \\`);

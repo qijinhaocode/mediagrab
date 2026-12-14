@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_CLIENT, loadConfig, writeFileConfig, dirStatus, validOutDir, validUrl,
   parseUrls, buildCopyCommand, sanitizeClient, fileManagerBin, fileManagerArgs,
-  outputTemplate,
+  outputTemplate, ytDlpChildEnv, buildExtractorArgs,
 } from './config.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -41,7 +41,10 @@ function runProcess(bin, args, { timeoutMs, onLine, onStderrLine }) {
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+      // 注入 deno 所在目录到 PATH：web/web_embedded 客户端解 JS challenge 必需。
+      // 从 launchd/启动台拉起时父进程 PATH 精简，不注入会稳定报
+      // "Requested format is not available"（见 STORY-002）。
+      child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], env: ytDlpChildEnv() });
     } catch (e) {
       resolve({ code: -1, error: e.message });
       return;
@@ -85,7 +88,7 @@ function runProcess(bin, args, { timeoutMs, onLine, onStderrLine }) {
 async function probeOne(bin, url, client, allowPlaylist) {
   const args = [
     '--ignore-config',
-    '--extractor-args', `youtube:player_client=${client}`,
+    '--extractor-args', buildExtractorArgs(client),
     '--skip-download',
     '--no-warnings',
     '--print', '%(title)s\t%(duration_string)s\t%(id)s',
@@ -101,7 +104,7 @@ async function probeOne(bin, url, client, allowPlaylist) {
     onStderrLine: (l) => { errTail = l; },
   });
   if (r.code !== 0 || !printed) {
-    return { url, ok: false, error: r.error || errTail || '无法读取视频信息' };
+    return { url, ok: false, error: friendlyError(r.error || errTail || '无法读取视频信息') };
   }
   const [title, duration, id] = printed.split('\t');
   return { url, ok: true, title, duration, id };
@@ -176,7 +179,7 @@ async function runJob(job) {
     emit(job, {
       type: 'item_done', index: i, url, ok,
       code: r.code,
-      error: r.error || (!ok && !job.cancelled ? `yt-dlp 退出码 ${r.code}` : null),
+      error: friendlyError(r.error || (!ok && !job.cancelled ? `yt-dlp 退出码 ${r.code}` : null)),
       files, cancelled: job.cancelled,
     });
   }
@@ -188,9 +191,18 @@ async function runJob(job) {
 function baseArgs(client) {
   return [
     '--ignore-config', '-x', '--audio-format', 'mp3', '--audio-quality', '0',
-    '--extractor-args', `youtube:player_client=${client || DEFAULT_CLIENT}`,
+    '--extractor-args', buildExtractorArgs(client || DEFAULT_CLIENT),
     '--newline', '--no-warnings',
   ];
+}
+
+/** 把 yt-dlp 的误导性错误翻成人话，避免用户以为是链接/格式坏了。 */
+function friendlyError(err) {
+  if (!err) return err;
+  if (/Requested format is not available/i.test(err)) {
+    return 'YouTube 未返回可下载的音轨（SABR/PO Token 或网络抖动），请重试；若持续失败，确认 yt-dlp 已升级且 bgutil PO Token 插件可用';
+  }
+  return err;
 }
 
 /* ---------------- HTTP  helpers ---------------- */
@@ -286,6 +298,10 @@ const server = http.createServer(async (req, res) => {
         if (n >= 1 && n <= 65535) patch.port = n;
       }
       if (body.strictVolume !== undefined) patch.strictVolume = !!body.strictVolume;
+      // 保存内置输出目录时顺手建好，避免界面红条"目录不存在"
+      if (patch.outDir && !/^\/Volumes\//.test(patch.outDir) && !fs.existsSync(patch.outDir)) {
+        try { fs.mkdirSync(patch.outDir, { recursive: true }); } catch { /* 保存仍继续 */ }
+      }
       const saved = writeFileConfig(patch);
       CFG = loadConfig();
       VERSION = versionOf(ytDlp());
@@ -331,6 +347,10 @@ const server = http.createServer(async (req, res) => {
       const urls = parseUrls(body.urls).filter(validUrl);
       const outDir = validOutDir(body.outDir) ? path.resolve(body.outDir) : CFG.outDir;
       if (!urls.length) return json(res, 400, { error: '没有有效的 http(s) 链接' });
+      // 内置路径不存在时自动创建（外置卷 /Volumes/ 不自动建，避免误写）
+      if (!/^\/Volumes\//.test(outDir) && !fs.existsSync(outDir)) {
+        try { fs.mkdirSync(outDir, { recursive: true }); } catch { /* 交给 dirStatus 报错 */ }
+      }
       const st = dirStatus(outDir, CFG.strictVolume);
       if (!st.usable) {
         return json(res, 409, { error: `输出目录不可用：${st.reason || '不可写/未挂载'}`, dir: st });

@@ -6,7 +6,8 @@ import path from 'node:path';
 import {
   DEFAULT_CLIENT, readFileConfig, writeFileConfig, loadConfig, resolveYtDlp,
   findOnPath, sanitizeClient, validOutDir, validUrl, parseUrls,
-  buildCopyCommand, outputTemplate, dirStatus,
+  buildCopyCommand, outputTemplate, dirStatus, resolveDeno, ytDlpChildEnv,
+  buildExtractorArgs, hasBgutilPlugin,
 } from '../config.mjs';
 
 function tmpDir() {
@@ -134,4 +135,68 @@ test('writeFileConfig 合并写入而非覆盖', () => {
   writeFileConfig({ a: 1 }, env);
   writeFileConfig({ b: 2 }, env);
   assert.deepEqual(readFileConfig(env), { a: 1, b: 2 });
+});
+
+test('resolveDeno 通过 DENO_BIN 环境变量找到可执行文件', () => {
+  const dir = tmpDir();
+  const fake = path.join(dir, 'deno');
+  fs.writeFileSync(fake, '#!/bin/sh\n');
+  fs.chmodSync(fake, 0o755);
+  const found = resolveDeno({ DENO_BIN: fake, PATH: '/usr/bin:/bin' }, dir);
+  assert.equal(found, fake);
+});
+
+test('resolveDeno 找不到时返回 null（不报错）', () => {
+  const dir = tmpDir();
+  const found = resolveDeno({ PATH: '/usr/bin:/bin', DENO_CANDIDATES: '' }, dir);
+  assert.equal(found, null);
+});
+
+test('ytDlpChildEnv 把 deno 目录补进 PATH', () => {
+  const dir = tmpDir();
+  const denoDir = path.join(dir, 'bin');
+  fs.mkdirSync(denoDir, { recursive: true });
+  const fake = path.join(denoDir, 'deno');
+  fs.writeFileSync(fake, '#!/bin/sh\n');
+  fs.chmodSync(fake, 0o755);
+  const env = { PATH: '/usr/bin:/bin', DENO_BIN: fake };
+  const child = ytDlpChildEnv(env, dir);
+  const parts = child.PATH.split(':');
+  assert.equal(parts[0], denoDir, 'deno 目录应在 PATH 最前');
+  assert.ok(parts.includes('/usr/bin'));
+  assert.equal(env.PATH, '/usr/bin:/bin', '不应修改传入的 env');
+});
+
+test('ytDlpChildEnv 在无 deno 时原样返回 PATH', () => {
+  const dir = tmpDir();
+  const env = { PATH: '/usr/bin:/bin', DENO_CANDIDATES: '' };
+  const child = ytDlpChildEnv(env, dir);
+  assert.equal(child.PATH, '/usr/bin:/bin');
+});
+
+test('buildExtractorArgs：web_embedded 不带 pot_provider', () => {
+  assert.equal(buildExtractorArgs('web_embedded', { BGUTIL_POT: '1' }), 'youtube:player_client=web_embedded');
+});
+
+test('buildExtractorArgs：android client 且 bgutil 可用时带 pot_provider', () => {
+  assert.equal(
+    buildExtractorArgs('client_android', { BGUTIL_POT: '1' }),
+    'youtube:player_client=client_android;pot_provider=bgutil:script-deno'
+  );
+});
+
+test('buildExtractorArgs：android client 但 bgutil 不可用时只带 player_client', () => {
+  assert.equal(
+    buildExtractorArgs('client_android', { BGUTIL_POT: '0' }),
+    'youtube:player_client=client_android'
+  );
+});
+
+test('hasBgutilPlugin 尊重 BGUTIL_POT 显式开关', () => {
+  assert.equal(hasBgutilPlugin({ BGUTIL_POT: '1' }), true);
+  assert.equal(hasBgutilPlugin({ BGUTIL_POT: '0' }), false);
+});
+
+test('默认 client 是 client_android', () => {
+  assert.equal(DEFAULT_CLIENT, 'client_android');
 });
