@@ -12,8 +12,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_CLIENT, loadConfig, writeFileConfig, dirStatus, validOutDir, validUrl,
-  parseUrls, buildCopyCommand, sanitizeClient, fileManagerBin, fileManagerArgs,
-  outputTemplate, ytDlpChildEnv, buildExtractorArgs,
+  parseUrls, buildCopyCommand, sanitizeClient, sanitizeMode, outputExts,
+  fileManagerBin, fileManagerArgs, outputTemplate, ytDlpChildEnv, buildExtractorArgs,
+  downloadArgs,
 } from './config.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -124,11 +125,13 @@ function emit(job, event) {
   }
 }
 
-function snapshotMp3(outDir) {
+function snapshotFiles(outDir, mode = 'audio') {
+  const exts = new Set(outputExts(mode));
   const map = new Map();
   try {
     for (const name of fs.readdirSync(outDir)) {
-      if (!name.toLowerCase().endsWith('.mp3')) continue;
+      const dot = name.lastIndexOf('.');
+      if (dot < 0 || !exts.has(name.slice(dot + 1).toLowerCase())) continue;
       const full = path.join(outDir, name);
       const st = fs.statSync(full);
       map.set(name, { path: full, size: st.size, mtimeMs: st.mtimeMs });
@@ -149,17 +152,17 @@ function diffFiles(before, after) {
 }
 
 async function runJob(job) {
-  const { urls, outDir, client, allowPlaylist } = job;
-  emit(job, { type: 'job_start', total: urls.length, outDir });
+  const { urls, outDir, client, allowPlaylist, mode } = job;
+  emit(job, { type: 'job_start', total: urls.length, outDir, mode });
   let okCount = 0, failCount = 0;
 
   for (let i = 0; i < urls.length; i++) {
     if (job.cancelled) break;
     const url = urls[i];
-    emit(job, { type: 'item_start', index: i, total: urls.length, url });
-    const before = snapshotMp3(outDir);
+    emit(job, { type: 'item_start', index: i, total: urls.length, url, mode });
+    const before = snapshotFiles(outDir, mode);
 
-    const args = [...baseArgs(client), '-o', outputTemplate(outDir)];
+    const args = [...downloadArgs(client, mode), '-o', outputTemplate(outDir)];
     if (!allowPlaylist) args.push('--no-playlist');
     args.push('--', url);
 
@@ -173,7 +176,7 @@ async function runJob(job) {
       onStderrLine: (l) => emit(job, { type: 'log', index: i, line: l }),
     });
 
-    const files = diffFiles(before, snapshotMp3(outDir));
+    const files = diffFiles(before, snapshotFiles(outDir, mode));
     const ok = r.code === 0 && !job.cancelled;
     if (ok) okCount++; else failCount++;
     emit(job, {
@@ -185,22 +188,14 @@ async function runJob(job) {
   }
 
   job.status = 'done';
-  emit(job, { type: 'job_done', total: urls.length, ok: okCount, failed: failCount, cancelled: job.cancelled });
-}
-
-function baseArgs(client) {
-  return [
-    '--ignore-config', '-x', '--audio-format', 'mp3', '--audio-quality', '0',
-    '--extractor-args', buildExtractorArgs(client || DEFAULT_CLIENT),
-    '--newline', '--no-warnings',
-  ];
+  emit(job, { type: 'job_done', total: urls.length, ok: okCount, failed: failCount, cancelled: job.cancelled, mode });
 }
 
 /** 把 yt-dlp 的误导性错误翻成人话，避免用户以为是链接/格式坏了。 */
 function friendlyError(err) {
   if (!err) return err;
   if (/Requested format is not available/i.test(err)) {
-    return 'YouTube 未返回可下载的音轨（SABR/PO Token 或网络抖动），请重试；若持续失败，确认 yt-dlp 已升级且 bgutil PO Token 插件可用';
+    return 'YouTube 未返回可下载的媒体流（SABR/PO Token 或网络抖动），请重试；若持续失败，确认 yt-dlp 已升级且 bgutil PO Token 插件可用';
   }
   return err;
 }
@@ -337,6 +332,7 @@ const server = http.createServer(async (req, res) => {
           urls, outDir,
           client: sanitizeClient(body.client || CFG.client),
           allowPlaylist: !!body.allowPlaylist,
+          mode: sanitizeMode(body.mode),
         }),
       });
     }
@@ -361,6 +357,7 @@ const server = http.createServer(async (req, res) => {
         id: jobId, urls, outDir,
         client: sanitizeClient(body.client || CFG.client),
         allowPlaylist: !!body.allowPlaylist,
+        mode: sanitizeMode(body.mode),
         clients: new Set(), history: [], status: 'running',
         cancelled: false, createdAt: Date.now(),
       };

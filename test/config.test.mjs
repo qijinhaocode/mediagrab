@@ -7,7 +7,7 @@ import {
   DEFAULT_CLIENT, readFileConfig, writeFileConfig, loadConfig, resolveYtDlp,
   findOnPath, sanitizeClient, validOutDir, validUrl, parseUrls,
   buildCopyCommand, outputTemplate, dirStatus, resolveDeno, ytDlpChildEnv,
-  buildExtractorArgs, hasBgutilPlugin,
+  buildExtractorArgs, hasBgutilPlugin, sanitizeMode, outputExts, downloadArgs,
 } from '../config.mjs';
 
 function tmpDir() {
@@ -199,4 +199,57 @@ test('hasBgutilPlugin 尊重 BGUTIL_POT 显式开关', () => {
 
 test('默认 client 是 client_android', () => {
   assert.equal(DEFAULT_CLIENT, 'client_android');
+});
+
+// ---- STORY-004 视频下载模式 ----
+test('sanitizeMode：只有 video 是视频，其余（含空/非法）都回落 audio', () => {
+  assert.equal(sanitizeMode('video'), 'video');
+  assert.equal(sanitizeMode('VIDEO'), 'video');
+  assert.equal(sanitizeMode('audio'), 'audio');
+  assert.equal(sanitizeMode(''), 'audio');
+  assert.equal(sanitizeMode(undefined), 'audio');
+  assert.equal(sanitizeMode('mp4'), 'audio');
+});
+
+test('outputExts：音频只认 mp3，视频认 mp4/mkv/webm', () => {
+  assert.deepEqual(outputExts('audio'), ['mp3']);
+  assert.deepEqual(outputExts('video'), ['mp4', 'mkv', 'webm']);
+  assert.deepEqual(outputExts('bogus'), ['mp3']);
+});
+
+test('downloadArgs 音频模式保持历史参数不变', () => {
+  const a = downloadArgs('client_android', 'audio');
+  assert.ok(a.includes('-x'));
+  assert.ok(a.includes('--audio-format'));
+  assert.ok(a.includes('mp3'));
+  assert.ok(a.includes('--audio-quality'));
+  assert.ok(!a.includes('merge-output-format'));
+  assert.ok(!a.includes('bv*+ba/b'));
+});
+
+test('downloadArgs 视频模式用最佳画质+音轨合并 mp4', () => {
+  const v = downloadArgs('client_android', 'video');
+  assert.ok(v.includes('bv*+ba/b'));
+  assert.ok(v.includes('--merge-output-format'));
+  assert.ok(v.includes('mp4'));
+  assert.ok(!v.includes('--audio-format'));
+  assert.ok(!v.includes('-x'));
+  // 两模式都带 extractor-args（PO Token 相关）
+  assert.ok(v.includes('--extractor-args'));
+});
+
+test('buildCopyCommand 两模式命令正确且互斥', () => {
+  const base = { urls: ['https://youtube.com/watch?v=x'], outDir: '/tmp/bgm', client: 'client_android' };
+  const audio = buildCopyCommand({ ...base, mode: 'audio' });
+  const video = buildCopyCommand({ ...base, mode: 'video' });
+  assert.ok(audio.includes('--audio-format mp3'));
+  assert.ok(!audio.includes('bv*+ba/b'));
+  assert.ok(video.includes("bv*+ba/b"));
+  assert.ok(video.includes('merge-output-format mp4'));
+  assert.ok(!video.includes('--audio-format'));
+});
+
+test('buildCopyCommand 默认（不给 mode）仍是音频，向后兼容', () => {
+  const cmd = buildCopyCommand({ urls: ['https://youtube.com/watch?v=x'], outDir: '/tmp/bgm' });
+  assert.ok(cmd.includes('--audio-format mp3'));
 });

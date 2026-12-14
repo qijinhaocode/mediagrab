@@ -162,3 +162,70 @@ test('mock yt-dlp 失败时返回失败状态但服务不崩', async () => {
     child.kill();
   }
 });
+
+// ---- STORY-004 视频模式端到端（假 yt-dlp 校验参数 + 写 mp4）----
+function makeFakeVideoYtDlp(dir) {
+  const fake = path.join(dir, 'yt-dlp-video');
+  const script = `#!/bin/sh
+# 校验视频模式参数确实传下来了；缺参数就失败，让测试能抓到回归
+case " $* " in
+  *" bv*+ba/b "*) ;;
+  *) echo "missing -f bv*+ba/b" >&2; exit 2 ;;
+esac
+case " $* " in
+  *" --merge-output-format mp4 "*) ;;
+  *) echo "missing merge-output-format" >&2; exit 2 ;;
+esac
+out=""
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "-o" ]; then out="$arg"; fi
+  prev="$arg"
+done
+name=$(printf '%s' "$out" | sed 's/%(title)s/mock-video/g; s/%(ext)s/mp4/g')
+printf 'fake mp4 bytes' > "$name"
+echo "[download] 100% of 5.00MiB in 00:00:02"
+exit 0
+`;
+  fs.writeFileSync(fake, script, { mode: 0o755 });
+  return fake;
+}
+
+test('mock yt-dlp：视频模式传对参数并捕获 mp4 产物', async () => {
+  const dir = tmpDir();
+  const outDir = path.join(dir, 'out');
+  fs.mkdirSync(outDir);
+  // 预置一个 mp3，确保视频模式只捕获 mp4、不会把 mp3 算进来
+  fs.writeFileSync(path.join(outDir, 'old-song.mp3'), 'old');
+  const fake = makeFakeVideoYtDlp(dir);
+  const { child, port } = await startServer({
+    HOME: dir,
+    XDG_CONFIG_HOME: path.join(dir, 'cfg'),
+    BGM_PORT: '18903',
+    YT_DLP: fake,
+    FFMPEG: '/usr/bin/true',
+  });
+  try {
+    const base = `http://127.0.0.1:${port}`;
+    const st = await (await fetch(base + '/api/status')).json();
+    const dl = await api(base, '/api/download', {
+      urls: ['https://www.youtube.com/watch?v=mockvideo'],
+      outDir,
+      mode: 'video',
+    }, st.token);
+    assert.equal(dl.status, 200);
+    const events = await collectSse(base, dl.json.jobId);
+    const done = events.find((e) => e.type === 'job_done');
+    assert.equal(done.ok, 1, '视频应下载成功');
+    assert.equal(done.failed, 0);
+
+    const item = events.find((e) => e.type === 'item_done');
+    assert.equal(item.files.length, 1, '只应捕获 1 个新产物');
+    assert.equal(item.files[0].name, 'mock-video.mp4', '应捕获 mp4 而非旧 mp3');
+    assert.ok(fs.existsSync(path.join(outDir, 'mock-video.mp4')));
+    const start = events.find((e) => e.type === 'job_start');
+    assert.equal(start.mode, 'video', 'job_start 应带 mode');
+  } finally {
+    child.kill();
+  }
+});

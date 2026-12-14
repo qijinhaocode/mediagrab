@@ -1,8 +1,8 @@
 # bgm-grab
 
-> Clipboard-to-MP3 local workbench for yt-dlp. 给剪辑人的素材入库台。
+> Clipboard-to-MP3/MP4 local workbench for yt-dlp. 给剪辑人的素材入库台。
 
-把 YouTube 链接变成 mp3，直接落到你的素材盘。不是又一个万能下载器 —— 只做音频、只管本机、只解决「把听到的曲子准确放进素材盘」这一件事。
+把 YouTube 链接变成 mp3（音频）或 mp4（视频），直接落到你的素材盘。不是又一个万能下载器 —— 只管本机、只解决「把听到的曲子/看到的画面准确放进素材盘」这一件事。
 
 ## 为什么存在
 
@@ -40,12 +40,15 @@ node server.mjs
 
 ## 功能
 
+- **两种模式**：音频 MP3（`-x --audio-format mp3 --audio-quality 0`）或视频 MP4（`-f 'bv*+ba/b' --merge-output-format mp4`，最佳画质+音轨自动合并）
 - 粘贴链接（支持多行批量）→ 自动预检标题 / 时长
 - 串行队列下载，实时日志 + 进度条
 - 产物自动落到输出目录，可在 Finder / 文件管理器中显示
 - 播放列表默认关闭，避免误拖整张歌单
-- `player_client` 可切换，应对 YouTube 反爬策略变化
+- `player_client` 可切换，应对 YouTube 反爬策略变化（SABR 下用 `client_android` + PO Token）
 - 一键复制等效 yt-dlp 命令
+
+> 视频合并依赖 ffmpeg；默认取最高画质，4K 文件可能较大。音轨/画面格式由 YouTube 提供的流决定（实测 av1 + opus 可正常合并进 mp4）。
 
 ## 测试
 

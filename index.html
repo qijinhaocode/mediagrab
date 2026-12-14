@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BGM Grab · YouTube 音频抓取</title>
+<title>BGM Grab · YouTube 音频/视频抓取</title>
 <style>
   :root {
     --bg: #f5f5f7;
@@ -164,6 +164,12 @@
     </div>
     <textarea id="urls" spellcheck="false" placeholder="https://www.youtube.com/watch?v=fbszJJr9I9U" style="margin-top:11px"></textarea>
     <div class="row opts">
+      <label title="音频=MP3；视频=最佳画质+音轨合并为 MP4">
+        <input type="radio" name="mode" id="modeAudio" value="audio" checked> 音频 MP3
+      </label>
+      <label>
+        <input type="radio" name="mode" id="modeVideo" value="video"> 视频 MP4
+      </label>
       <label title="默认只下单个视频，避免误把整张播放列表拖下来">
         <input type="checkbox" id="allowPlaylist"> 允许整张播放列表
       </label>
@@ -196,7 +202,8 @@
   </section>
 
   <p class="hint" style="text-align:center;margin-top:20px">
-    固定参数：<code>--ignore-config -x --audio-format mp3 --audio-quality 0</code> ·
+    音频：<code>-x --audio-format mp3 --audio-quality 0</code> ·
+    视频：<code>-f 'bv*+ba/b' --merge-output-format mp4</code>（最佳画质+音轨合并）<br>
     换 <code>player_client</code> 可应对 YouTube 反爬策略变化
   </p>
 </div>
@@ -242,13 +249,23 @@ function currentClient() {
   return $('#clientCfg').value.trim() || 'web_embedded';
 }
 
+function currentMode() {
+  return $('#modeVideo') && $('#modeVideo').checked ? 'video' : 'audio';
+}
+
 function cfg() {
   return {
     outDir: $('#outDir').value.trim(),
     client: currentClient(),
     allowPlaylist: $('#allowPlaylist').checked,
+    mode: currentMode(),
     urls: $('#urls').value.split(/[\n\r]+/).flatMap((l) => l.trim().split(/\s+/)).filter(Boolean),
   };
+}
+
+function applyModeUI() {
+  const video = currentMode() === 'video';
+  $('#btnDownload').textContent = video ? '下载视频' : '下载音频';
 }
 
 function chip(label, value, state) {
@@ -375,14 +392,15 @@ function handleEvent(e) {
   switch (e.type) {
     case 'job_start':
       total = e.total; completed = 0; curPercent = 0; allFiles = [];
-      $('#jobMeta').textContent = '共 ' + total + ' 首 · 串行执行';
-      $('#jobStatus').textContent = '开始下载…';
+      const unit = (e.mode === 'video') ? '个' : '首';
+      $('#jobMeta').textContent = '共 ' + total + ' ' + unit + ' · 串行执行';
+      $('#jobStatus').textContent = '开始下载' + ((e.mode === 'video') ? '视频…' : '…');
       $('#summary').innerHTML = '';
       $('#progressBar').classList.add('indeterminate');
       break;
     case 'item_start':
       curPercent = 0;
-      $('#jobStatus').textContent = '正在下载第 ' + (e.index + 1) + ' / ' + e.total + ' 首';
+      $('#jobStatus').textContent = '正在下载第 ' + (e.index + 1) + ' / ' + e.total + ((e.mode === 'video') ? ' 个' : ' 首');
       appendLog('── [' + (e.index + 1) + '/' + e.total + '] ' + e.url);
       break;
     case 'log':
@@ -406,8 +424,9 @@ function handleEvent(e) {
       $('#progressBar').style.width = '100%';
       $('#btnCancel').disabled = true;
       const bad = e.failed || 0;
+      const u = currentMode() === 'video' ? '个' : '首';
       $('#summary').innerHTML = '<div class="summary ' + (bad ? 'bad' : 'ok') + '">' +
-        (e.cancelled ? '已取消。' : '') + '成功 ' + (e.ok || 0) + ' 首，失败 ' + bad + ' 首。' +
+        (e.cancelled ? '已取消。' : '') + '成功 ' + (e.ok || 0) + ' ' + u + '，失败 ' + bad + ' ' + u + '。' +
         (allFiles.length ? ' 文件已保存到 ' + escapeHtml($('#outDir').value.trim()) : '') + '</div>';
       if (es) { es.close(); es = null; }
       break;
@@ -458,6 +477,9 @@ $('#btnSaveConfig').onclick = async () => {
   } catch (e) { toast('保存失败：' + e.message); }
 };
 $('#clientCfg').onchange = () => toast('改完记得点「保存设置」');
+$('#modeAudio').onchange = applyModeUI;
+$('#modeVideo').onchange = applyModeUI;
+applyModeUI();
 $('#btnProbe').onclick = probe;
 $('#btnDownload').onclick = startDownload;
 $('#btnCancel').onclick = async () => {

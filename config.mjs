@@ -225,6 +225,18 @@ export function sanitizeClient(client) {
   return s || DEFAULT_CLIENT;
 }
 
+/** 下载模式：video 是新增，audio 是历史默认（不改其行为）。 */
+export function sanitizeMode(mode) {
+  return String(mode || 'audio').toLowerCase() === 'video' ? 'video' : 'audio';
+}
+
+/** 各模式认的产物扩展名（用于 diff 捕获新文件）。 */
+export function outputExts(mode) {
+  return sanitizeMode(mode) === 'video'
+    ? ['mp4', 'mkv', 'webm']
+    : ['mp3'];
+}
+
 /* ---------------- 路径 / URL 校验 ---------------- */
 
 const BLOCKED_ROOTS = ['/', '/System', '/Library', '/private', '/Applications', '/usr', '/bin', '/sbin'];
@@ -307,11 +319,30 @@ export function outputTemplate(outDir) {
   return path.join(outDir, '%(title)s.%(ext)s').replace(/\\/g, '/');
 }
 
-export function buildCopyCommand({ urls, outDir, client = DEFAULT_CLIENT, allowPlaylist = false }) {
+/**
+ * yt-dlp 下载参数（两模式共用前导，主体按模式分）。
+ * audio：原样保留历史参数，确保已验证行为不变。
+ * video：最佳画质视频流 + 最佳音轨，自动合并成 mp4。
+ */
+export function downloadArgs(client = DEFAULT_CLIENT, mode = 'audio') {
+  const head = ['--ignore-config'];
+  if (sanitizeMode(mode) === 'video') {
+    head.push('-f', 'bv*+ba/b', '--merge-output-format', 'mp4');
+  } else {
+    head.push('-x', '--audio-format', 'mp3', '--audio-quality', '0');
+  }
+  head.push('--extractor-args', buildExtractorArgs(client), '--newline', '--no-warnings');
+  return head;
+}
+
+export function buildCopyCommand({ urls, outDir, client = DEFAULT_CLIENT, allowPlaylist = false, mode = 'audio' }) {
   const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+  const isVideo = sanitizeMode(mode) === 'video';
   const head = [
     'yt-dlp --ignore-config \\',
-    '  -x --audio-format mp3 --audio-quality 0 \\',
+    ...(isVideo
+      ? ['  -f \'bv*+ba/b\' --merge-output-format mp4 \\']
+      : ['  -x --audio-format mp3 --audio-quality 0 \\']),
     `  --extractor-args ${q(buildExtractorArgs(client))} \\`,
   ];
   if (!allowPlaylist) head.push('  --no-playlist \\');
