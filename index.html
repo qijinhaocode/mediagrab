@@ -2,249 +2,1533 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BGM Grab · YouTube 音频/视频抓取</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Media Grab · 多平台音视频素材下载</title>
 <style>
+  /* ==========================================================================
+     Design Tokens — Apple / Linear / Stripe / Vercel 融合体系
+     默认浅色模式，自动适配系统深色模式 (prefers-color-scheme: dark)
+     ========================================================================== */
   :root {
-    --bg: #f5f5f7;
-    --card: #ffffff;
-    --line: #e5e5ea;
-    --text: #1d1d1f;
-    --muted: #6e6e73;
-    --blue: #0071e3;
-    --blue-hover: #0077ed;
-    --green: #1a7f37;
-    --green-bg: #e9f7ed;
-    --red: #c02626;
-    --red-bg: #fdecec;
-    --amber: #8a6100;
-    --amber-bg: #fff6df;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color-scheme: light dark;
+
+    /* Surfaces */
+    --bg: #f7f8fa;
+    --surface: #ffffff;
+    --surface-subtle: #f4f5f7;
+    --surface-hover: #eceef2;
+    --surface-active: #e4e7ec;
+
+    /* Borders */
+    --border: rgba(15, 23, 42, 0.09);
+    --border-strong: rgba(15, 23, 42, 0.16);
+    --border-subtle: rgba(15, 23, 42, 0.06);
+
+    /* Typography Colors */
+    --text: #111318;
+    --text-secondary: #4b5563;
+    --text-muted: #717886;
+    --text-placeholder: #9ca3af;
+
+    /* Brand Accent (克制的精密蓝) */
+    --accent: #0066ff;
+    --accent-hover: #0055d6;
+    --accent-active: #0047b3;
+    --accent-soft: rgba(0, 102, 255, 0.08);
+    --accent-ring: rgba(0, 102, 255, 0.22);
+
+    /* Semantic Status */
+    --ok: #127a45;
+    --ok-bg: #eefaf3;
+    --ok-border: rgba(18, 122, 69, 0.2);
+
+    --bad: #c92a2a;
+    --bad-bg: #fef2f2;
+    --bad-border: rgba(201, 42, 42, 0.2);
+
+    --warn: #9a5b00;
+    --warn-bg: #fff8eb;
+    --warn-border: rgba(154, 91, 0, 0.2);
+
+    /* Console / Terminal */
+    --console-bg: #111318;
+    --console-border: rgba(15, 23, 42, 0.14);
+    --console-text: #d6dae2;
+    --console-muted: #7d8596;
+
+    /* Shadows */
+    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02);
+    --shadow-btn: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-primary: 0 1px 2px rgba(0, 60, 160, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    --shadow-segment: 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 0.5px rgba(15, 23, 42, 0.04);
+    --shadow-toast: 0 10px 30px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.08);
+
+    /* Radius & Spacing */
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-pill: 9999px;
+    --control-h: 36px;
+
+    /* Typography */
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Motion */
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+    --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
   }
-  * { box-sizing: border-box; }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c0d10;
+      --surface: #14161b;
+      --surface-subtle: #1b1e25;
+      --surface-hover: #232730;
+      --surface-active: #2b303b;
+
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --border-subtle: rgba(255, 255, 255, 0.055);
+
+      --text: #f3f4f6;
+      --text-secondary: #a1a7b3;
+      --text-muted: #757c8a;
+      --text-placeholder: #555b66;
+
+      --accent: #3b82f6;
+      --accent-hover: #4f90f8;
+      --accent-active: #2563eb;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-ring: rgba(59, 130, 246, 0.32);
+
+      --ok: #34d399;
+      --ok-bg: rgba(16, 185, 129, 0.11);
+      --ok-border: rgba(52, 211, 153, 0.24);
+
+      --bad: #f87171;
+      --bad-bg: rgba(239, 68, 68, 0.12);
+      --bad-border: rgba(248, 113, 113, 0.25);
+
+      --warn: #fbbf24;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --warn-border: rgba(251, 191, 36, 0.24);
+
+      --console-bg: #090a0d;
+      --console-border: rgba(255, 255, 255, 0.08);
+      --console-text: #d1d5db;
+
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+      --shadow-btn: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-primary: 0 1px 3px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      --shadow-segment: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --shadow-toast: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+  }
+
+  /* ==========================================================================
+     Base Reset & Global Layout
+     ========================================================================== */
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    margin: 0; padding: 32px 20px 64px;
-    background: var(--bg); color: var(--text);
-    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    margin: 0;
+    min-height: 100vh;
+    padding: 36px 20px 72px;
+    background-color: var(--bg);
+    color: var(--text);
+    font: 14px/1.55 var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
   }
-  .wrap { max-width: 900px; margin: 0 auto; }
-  header { margin-bottom: 22px; }
-  h1 { font-size: 26px; letter-spacing: -.5px; margin: 0 0 4px; font-weight: 650; }
-  .sub { color: var(--muted); margin: 0; }
-  h2 { font-size: 14px; font-weight: 620; margin: 0 0 12px; }
+
+  .wrap {
+    max-width: 840px;
+    margin: 0 auto;
+  }
+
+  /* ==========================================================================
+     Masthead Header
+     ========================================================================== */
+  header.masthead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    flex-shrink: 0;
+    width: 56px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    margin-top: 2px;
+  }
+
+  .brand-mark img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .brand-copy {
+    min-width: 0;
+  }
+
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.25;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    color: var(--text);
+  }
+
+  .local-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+
+  .local-pill::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ok);
+  }
+
+  .sub {
+    margin: 5px 0 0;
+    font-size: 13.5px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+
+  .header-link {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    box-shadow: var(--shadow-btn);
+    transition: background 0.15s var(--ease), color 0.15s var(--ease), border-color 0.15s var(--ease);
+    margin-top: 4px;
+  }
+
+  .header-link:hover {
+    background: var(--surface-subtle);
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+
+  /* ==========================================================================
+     Cards & Section Structure
+     ========================================================================== */
   .card {
-    background: var(--card); border: 1px solid var(--line);
-    border-radius: 14px; padding: 18px 20px; margin-bottom: 14px;
-    box-shadow: 0 1px 2px rgba(0,0,0,.03);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    margin-bottom: 16px;
+    overflow: hidden;
   }
-  .row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-  .row.between { justify-content: space-between; }
-  .spacer { flex: 1; }
-  .hint { color: var(--muted); font-size: 12.5px; }
-  input[type=text], input[type=url], textarea, select {
-    font: inherit; color: var(--text); background: #fff;
-    border: 1px solid #d2d2d7; border-radius: 9px; padding: 9px 11px;
-    outline: none; transition: border-color .15s, box-shadow .15s;
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border-subtle);
   }
-  input:focus, textarea:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,113,227,.13); }
-  #outDir { flex: 1; min-width: 260px; font-family: var(--mono); font-size: 12.5px; }
-  #urls { width: 100%; min-height: 130px; resize: vertical; font-family: var(--mono); font-size: 12.5px; line-height: 1.7; }
-  #client { width: 150px; font-family: var(--mono); font-size: 12.5px; padding: 6px 9px; }
-  #cookiesFile { flex: 1; min-width: 280px; font-family: var(--mono); font-size: 12.5px; padding: 7px 9px; }
-  label.cookies { flex: 1; min-width: 320px; gap: 8px; color: var(--muted); font-size: 12.5px; }
+
+  .card-header-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .card-icon {
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+
+  .card-body {
+    padding: 18px 20px;
+  }
+
+  .card-section {
+    padding: 18px 20px;
+  }
+
+  .card-section + .card-section {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 13px 20px;
+    background: var(--surface-subtle);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .section-kicker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .section-kicker-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  /* ==========================================================================
+     Layout Helpers & Typography Utilities
+     ========================================================================== */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .row.between {
+    justify-content: space-between;
+  }
+
+  .row.nowrap {
+    flex-wrap: nowrap;
+  }
+
+  .spacer {
+    flex: 1 1 auto;
+  }
+
+  .hint {
+    color: var(--text-muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .hint-mono {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    word-break: break-all;
+  }
+
+  .kbd-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 5px;
+    border: 1px solid var(--border-strong);
+    border-bottom-width: 2px;
+    background: var(--surface-subtle);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-subtle);
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+
+  svg.ico {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* ==========================================================================
+     Buttons — Clear Hierarchy (Primary / Secondary / Subtle)
+     ========================================================================== */
   button {
-    font: inherit; font-weight: 520; border-radius: 9px; padding: 8px 15px;
-    border: 1px solid transparent; cursor: pointer; transition: background .15s, opacity .15s;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: var(--control-h);
+    padding: 0 13px;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    font: 500 13px/1 var(--font-sans);
+    letter-spacing: -0.005em;
+    cursor: pointer;
+    white-space: nowrap;
+    user-select: none;
+    transition:
+      background 0.15s var(--ease),
+      border-color 0.15s var(--ease),
+      color 0.15s var(--ease),
+      box-shadow 0.15s var(--ease),
+      transform 0.08s var(--ease);
+  }
+
+  button:active:not(:disabled) {
+    transform: translateY(0.5px);
+  }
+
+  button:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-ring);
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  button.sm {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    border-radius: 7px;
+  }
+
+  .ghost {
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-btn);
+  }
+
+  .ghost:hover:not(:disabled) {
+    background: var(--surface-subtle);
+    border-color: var(--border-strong);
+  }
+
+  .ghost:active:not(:disabled) {
+    background: var(--surface-hover);
+  }
+
+  .subtle {
+    background: transparent;
+    color: var(--text-secondary);
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .subtle:hover:not(:disabled) {
+    background: var(--surface-subtle);
+    color: var(--text);
+  }
+
+  .primary {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: transparent;
+    font-weight: 560;
+    padding: 0 16px;
+    box-shadow: var(--shadow-primary);
+  }
+
+  .primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .primary:active:not(:disabled) {
+    background: var(--accent-active);
+  }
+
+  .danger {
+    background: var(--bad-bg);
+    color: var(--bad);
+    border-color: var(--bad-border);
+  }
+
+  .danger:hover:not(:disabled) {
+    filter: brightness(0.97);
+  }
+
+  /* ==========================================================================
+     Form Controls — Unified Height & Crisp Focus States
+     ========================================================================== */
+  input[type="text"],
+  input[type="url"],
+  textarea,
+  select {
+    font: 400 13.5px/1.45 var(--font-sans);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    outline: none;
+    transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease), background 0.15s var(--ease);
+  }
+
+  input[type="text"],
+  input[type="url"],
+  select {
+    height: var(--control-h);
+    padding: 0 11px;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-placeholder);
+  }
+
+  input[type="text"]:hover,
+  input[type="url"]:hover,
+  textarea:hover,
+  select:hover {
+    border-color: var(--text-muted);
+  }
+
+  input[type="text"]:focus,
+  input[type="url"]:focus,
+  textarea:focus,
+  select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-ring);
+  }
+
+  select {
+    appearance: none;
+    padding-right: 30px;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23717886' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+  }
+
+  /* Monospace fields */
+  #outDir,
+  #clientCfg,
+  #cookiesFile,
+  #urls {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+
+  #urls {
+    display: block;
+    width: 100%;
+    min-height: 124px;
+    padding: 12px 14px;
+    line-height: 1.7;
+    resize: vertical;
+    background: var(--surface-subtle);
+    border-color: var(--border);
+  }
+
+  #urls:focus {
+    background: var(--surface);
+    border-color: var(--accent);
+  }
+
+  /* Field Layout Grid */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .field-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 540;
+    color: var(--text-secondary);
+  }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+  }
+
+  .field-span-2 {
+    grid-column: 1 / -1;
+  }
+
+  .input-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .input-group input[type="text"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* Custom Checkbox */
+  .check-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .check-control input[type="checkbox"] {
+    appearance: none;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border-radius: 5px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    cursor: pointer;
+    position: relative;
+    transition: background 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+  }
+
+  .check-control input[type="checkbox"]:hover {
+    border-color: var(--text-muted);
+  }
+
+  .check-control input[type="checkbox"]:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-ring);
+  }
+
+  .check-control input[type="checkbox"]:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .check-control input[type="checkbox"]:checked::after {
+    content: "";
+    position: absolute;
+    left: 4.5px;
+    top: 1.5px;
+    width: 5px;
+    height: 9px;
+    border: solid #ffffff;
+    border-width: 0 1.8px 1.8px 0;
+    transform: rotate(42deg);
+  }
+
+  /* Custom Switch (外置卷保护) */
+  .switch-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .switch-control input[type="checkbox"] {
+    appearance: none;
+    flex-shrink: 0;
+    width: 34px;
+    height: 20px;
+    margin: 0;
+    border-radius: var(--radius-pill);
+    background: var(--border-strong);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.18s var(--ease), box-shadow 0.15s var(--ease);
+  }
+
+  .switch-control input[type="checkbox"]::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+    transition: transform 0.18s var(--ease-spring);
+  }
+
+  .switch-control input[type="checkbox"]:checked {
+    background: var(--accent);
+  }
+
+  .switch-control input[type="checkbox"]:checked::after {
+    transform: translateX(14px);
+  }
+
+  .switch-control input[type="checkbox"]:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-ring);
+  }
+
+  /* Segmented Control (音频 MP3 / 视频 MP4) */
+  .segmented {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    height: var(--control-h);
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+  }
+
+  .segmented label {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+    padding: 0 11px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 520;
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s var(--ease), background 0.15s var(--ease), box-shadow 0.15s var(--ease);
+  }
+
+  .segmented label:hover {
+    color: var(--text);
+  }
+
+  .segmented input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    pointer-events: none;
+  }
+
+  .segmented label:has(input:checked) {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-segment);
+  }
+
+  .segmented label:has(input:focus-visible) {
+    box-shadow: 0 0 0 2px var(--accent-ring);
+  }
+
+  .quality-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+
+  .quality-select[hidden] {
+    display: none;
+  }
+
+  .quality-select select {
+    height: var(--control-h);
+    font-size: 12.5px;
+    padding: 0 28px 0 10px;
+  }
+
+  /* ==========================================================================
+     Environment Status Chips & Alerts
+     ========================================================================== */
+  .chips {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 9px 12px;
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-subtle);
+    font-size: 12.5px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chip .dot {
+    flex-shrink: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-muted);
+  }
+
+  .chip-label {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .chip b {
+    margin-left: auto;
+    color: var(--text);
+    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  .ghost { background: #f5f5f7; color: var(--text); border-color: var(--line); }
-  .ghost:hover:not(:disabled) { background: #ebebef; }
-  .primary { background: var(--blue); color: #fff; }
-  .primary:hover:not(:disabled) { background: var(--blue-hover); }
-  .danger { background: var(--red-bg); color: var(--red); border-color: #f3c9c9; }
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 5px 11px; border-radius: 100px; font-size: 12.5px;
-    background: #f5f5f7; border: 1px solid var(--line); color: var(--muted);
+
+  .chip.ok {
+    background: var(--ok-bg);
+    border-color: var(--ok-border);
+    color: var(--ok);
   }
-  .chip b { color: var(--text); font-weight: 570; }
-  .chip.ok { background: var(--green-bg); border-color: #c8e9cf; color: var(--green); }
-  .chip.ok b { color: var(--green); }
-  .chip.bad { background: var(--red-bg); border-color: #f3c9c9; color: var(--red); }
-  .chip.bad b { color: var(--red); }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+  .chip.ok .dot {
+    background: var(--ok);
+  }
+
+  .chip.ok b {
+    color: var(--ok);
+  }
+
+  .chip.bad {
+    background: var(--bad-bg);
+    border-color: var(--bad-border);
+    color: var(--bad);
+  }
+
+  .chip.bad .dot {
+    background: var(--bad);
+  }
+
+  .chip.bad b {
+    color: var(--bad);
+  }
+
   .alert {
-    margin-top: 12px; padding: 10px 13px; border-radius: 9px;
-    background: var(--red-bg); color: var(--red); border: 1px solid #f3c9c9; font-size: 13px;
+    margin-top: 12px;
+    padding: 10px 13px;
+    border-radius: var(--radius-md);
+    background: var(--bad-bg);
+    color: var(--bad);
+    border: 1px solid var(--bad-border);
+    font-size: 12.5px;
+    line-height: 1.5;
   }
-  .opts { margin-top: 12px; }
-  .opts label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
-  .opts label.client { gap: 8px; }
-  input[type=checkbox] { accent-color: var(--blue); width: 15px; height: 15px; }
+
+  .update-note {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* ==========================================================================
+     Capture Workspace Toolbar
+     ========================================================================== */
+  .opts {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+
+  .opts-left,
+  .opts-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* ==========================================================================
+     Probe Results List
+     ========================================================================== */
   .probe-item {
-    display: flex; align-items: baseline; gap: 10px; padding: 7px 0;
-    border-bottom: 1px solid #f0f0f2; font-size: 13px;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 13px;
   }
-  .probe-item:last-child { border-bottom: 0; }
-  .probe-item .idx { color: var(--muted); font-family: var(--mono); font-size: 11.5px; min-width: 22px; }
-  .probe-item .title { flex: 1; word-break: break-all; }
-  .probe-item .dur { color: var(--muted); font-family: var(--mono); font-size: 12px; }
-  .probe-item .err { color: var(--red); flex: 1; word-break: break-all; }
-  .badge { padding: 2px 8px; border-radius: 100px; font-size: 11.5px; background: var(--amber-bg); color: var(--amber); }
-  .progress { height: 7px; background: #ececf0; border-radius: 100px; overflow: hidden; margin: 4px 0 12px; }
-  #progressBar { height: 100%; width: 0; background: var(--blue); border-radius: 100px; transition: width .25s ease; }
-  #progressBar.indeterminate { width: 32% !important; animation: slide 1.1s ease-in-out infinite; }
-  @keyframes slide { 0% { margin-left: -32%; } 100% { margin-left: 100%; } }
+
+  .probe-item:first-child {
+    padding-top: 2px;
+  }
+
+  .probe-item:last-child {
+    padding-bottom: 2px;
+    border-bottom: 0;
+  }
+
+  .probe-item .idx {
+    flex-shrink: 0;
+    min-width: 24px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .probe-item .title {
+    flex: 1;
+    color: var(--text);
+    font-weight: 500;
+    word-break: break-word;
+  }
+
+  .probe-item .dur {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    padding: 2px 7px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+  }
+
+  .probe-item .err {
+    flex: 1;
+    color: var(--bad);
+    word-break: break-word;
+  }
+
+  .badge {
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    font-size: 11.5px;
+    font-weight: 500;
+    background: var(--warn-bg);
+    color: var(--warn);
+    border: 1px solid var(--warn-border);
+  }
+
+  /* ==========================================================================
+     Job Execution, Progress & Terminal Console
+     ========================================================================== */
+  .progress {
+    height: 6px;
+    background: var(--surface-hover);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+    margin: 2px 0 14px;
+  }
+
+  #progressBar {
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+    border-radius: var(--radius-pill);
+    transition: width 0.25s var(--ease);
+  }
+
+  #progressBar.indeterminate {
+    width: 30% !important;
+    animation: slide 1.15s ease-in-out infinite;
+  }
+
+  @keyframes slide {
+    0% { margin-left: -30%; }
+    100% { margin-left: 100%; }
+  }
+
   #log {
-    margin: 12px 0 0; padding: 12px 14px; height: 210px; overflow: auto;
-    background: #fafafa; border: 1px solid var(--line); border-radius: 9px;
-    font: 11.5px/1.65 var(--mono); color: #3a3a3c; white-space: pre-wrap; word-break: break-all;
+    margin: 14px 0 0;
+    padding: 13px 15px;
+    height: 216px;
+    overflow: auto;
+    background: var(--console-bg);
+    border: 1px solid var(--console-border);
+    border-radius: var(--radius-md);
+    font: 11.5px/1.68 var(--font-mono);
+    color: var(--console-text);
+    white-space: pre-wrap;
+    word-break: break-all;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
   }
+
+  #log::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  #log::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: var(--radius-pill);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
   .file-item {
-    display: flex; align-items: center; gap: 9px; padding: 8px 11px; margin-top: 7px;
-    background: var(--green-bg); border: 1px solid #c8e9cf; border-radius: 9px; font-size: 12.5px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    margin-top: 8px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-border);
+    border-radius: var(--radius-md);
+    font-size: 12.5px;
   }
-  .file-item .name { flex: 1; word-break: break-all; color: #14532d; }
-  .file-item .size { color: var(--green); font-family: var(--mono); }
-  .file-item button { padding: 3px 9px; font-size: 11.5px; }
-  .summary { padding: 10px 13px; border-radius: 9px; margin-top: 10px; font-size: 13px; }
-  .summary.ok { background: var(--green-bg); color: var(--green); }
-  .summary.bad { background: var(--red-bg); color: var(--red); }
+
+  .file-item .name {
+    flex: 1;
+    min-width: 0;
+    word-break: break-all;
+    font-weight: 520;
+    color: var(--ok);
+  }
+
+  .file-item .size {
+    flex-shrink: 0;
+    color: var(--ok);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.9;
+  }
+
+  .file-item button {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+
+  .summary {
+    padding: 10px 13px;
+    border-radius: var(--radius-md);
+    margin-top: 12px;
+    font-size: 13px;
+    font-weight: 500;
+    border: 1px solid transparent;
+  }
+
+  .summary.ok {
+    background: var(--ok-bg);
+    color: var(--ok);
+    border-color: var(--ok-border);
+  }
+
+  .summary.bad {
+    background: var(--bad-bg);
+    color: var(--bad);
+    border-color: var(--bad-border);
+  }
+
+  /* ==========================================================================
+     Directory Status Strip & Footer Notes
+     ========================================================================== */
+  .dir-status {
+    margin-top: 9px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dir-status:empty {
+    display: none;
+  }
+
+  footer.page-footnote {
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.65;
+  }
+
+  footer.page-footnote p {
+    margin: 0;
+  }
+
+  /* ==========================================================================
+     Toast Notification
+     ========================================================================== */
   #toast {
-    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 14px);
-    background: #1d1d1f; color: #fff; padding: 9px 16px; border-radius: 100px;
-    font-size: 12.5px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 9;
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translate(-50%, 14px);
+    background: #14161b;
+    color: #f9fafb;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 9px 16px;
+    border-radius: var(--radius-pill);
+    font-size: 12.5px;
+    font-weight: 500;
+    box-shadow: var(--shadow-toast);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s var(--ease), transform 0.24s var(--ease-spring);
+    z-index: 50;
+    max-width: calc(100vw - 32px);
+    text-align: center;
   }
-  #toast.show { opacity: 1; transform: translate(-50%, 0); }
-  code { font-family: var(--mono); font-size: 12px; background: #f0f0f2; padding: 1px 5px; border-radius: 4px; }
+
+  #toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* ==========================================================================
+     Responsive Breakpoints (Mobile & Tablet)
+     ========================================================================== */
+  @media (max-width: 720px) {
+    body {
+      padding: 22px 14px 56px;
+    }
+
+    header.masthead {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .header-link {
+      align-self: flex-start;
+      margin-top: 0;
+    }
+
+    .chips {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .field-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .card-header,
+    .card-body,
+    .card-section,
+    .card-footer {
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .chips {
+      grid-template-columns: 1fr;
+    }
+
+    .input-group {
+      flex-wrap: wrap;
+    }
+
+    .input-group button {
+      flex: 1 1 auto;
+    }
+
+    .opts {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .opts-left,
+    .opts-right {
+      width: 100%;
+    }
+
+    .opts-right {
+      justify-content: flex-end;
+    }
+
+    .opts-right .primary {
+      flex: 1 1 auto;
+    }
+
+    .card-footer {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .card-footer button {
+      width: 100%;
+    }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <h1>BGM Grab</h1>
-    <p class="sub">粘贴 YouTube 链接 → 转成 mp3 → 直接落到剪辑素材盘。本地服务，只监听 127.0.0.1。</p>
+  <!-- 页眉：品牌识别 + 本地运行标识 + 外部支持列表入口 -->
+  <header class="masthead">
+    <div class="brand">
+      <div class="brand-mark">
+        <img src="/logo.png" alt="Media Grab 标志" width="56" height="40">
+      </div>
+      <div class="brand-copy">
+        <div class="title-row">
+          <h1>Media Grab</h1>
+          <span class="local-pill" title="本地服务，仅监听回环地址">127.0.0.1</span>
+        </div>
+        <p class="sub">粘贴 YouTube 链接，转为高音质 MP3 或 MP4，直接落入剪辑素材盘。</p>
+      </div>
+    </div>
+    <a class="header-link" href="https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md" target="_blank" rel="noreferrer">
+      <span>支持的网站</span>
+      <svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24">
+        <path d="M7 17L17 7"/>
+        <path d="M7 7h10v10"/>
+      </svg>
+    </a>
   </header>
 
-  <section class="card">
-    <div class="row between" style="margin-bottom:12px">
-      <h2 style="margin:0">环境检查</h2>
-      <button class="ghost" id="btnRefresh">重新检测</button>
+  <!-- 1. 环境状态条：紧凑高信噪比，优先确认依赖与外置盘挂载 -->
+  <section class="card" aria-label="环境检查">
+    <div class="card-header">
+      <div class="card-header-title">
+        <svg class="ico card-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+        </svg>
+        <h2>运行环境</h2>
+      </div>
+      <div class="row">
+        <button class="subtle sm" id="btnUpdateYtdlp" type="button">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span id="btnUpdateLabel">检查并更新 yt-dlp</span>
+        </button>
+        <button class="ghost sm" id="btnRefresh" type="button">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+            <path d="M16 16h5v5"/>
+          </svg>
+          <span>重新检测</span>
+        </button>
+      </div>
     </div>
-    <div class="chips" id="chips"><span class="hint">检测中…</span></div>
-    <div class="alert" id="alert" hidden></div>
-    <div class="row" style="margin-top:12px">
-      <button class="ghost" id="btnUpdateYtdlp" type="button">检查并更新 yt-dlp</button>
-      <a href="https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md" target="_blank" rel="noreferrer">yt-dlp 支持的网站</a>
-      <span class="hint" id="updateNote" hidden></span>
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="row between">
-      <h2 style="margin:0">输出目录</h2>
-      <span class="hint" id="configHint"></span>
-    </div>
-    <div class="row" style="margin-top:12px">
-      <input type="text" id="outDir" spellcheck="false" placeholder="启动后自动填入">
-      <button class="ghost" id="btnCheckDir">检测</button>
-      <button class="ghost" id="btnOpenDir">在文件管理器打开</button>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <label class="client">player_client <input type="text" id="clientCfg" value="web_embedded" spellcheck="false"></label>
-      <label title="外置卷未挂载时拦截下载，防止素材写进系统盘">
-        <input type="checkbox" id="strictVolume"> 外置卷保护
-      </label>
-      <span class="spacer"></span>
-      <button class="ghost" id="btnSaveConfig">保存设置</button>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <label class="cookies" title="YouTube 触发 bots 验证时，填入浏览器导出的 Netscape cookies.txt 绝对路径">
-        Cookies 文件 <input type="text" id="cookiesFile" spellcheck="false" placeholder="可选：/Users/me/Downloads/youtube_cookies.txt">
-      </label>
-      <button class="ghost" id="btnPickCookies" type="button">选择文件…</button>
-      <span class="hint" id="cookiesHint">未配置</span>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <label>或直接读取浏览器
-        <select id="cookiesBrowser">
-          <option value="">不使用浏览器登录态</option>
-          <option value="safari">Safari</option>
-          <option value="chrome">Chrome</option>
-          <option value="firefox">Firefox</option>
-          <option value="edge">Edge</option>
-          <option value="brave">Brave</option>
-          <option value="chromium">Chromium</option>
-        </select>
-      </label>
-      <span class="hint">保存后自动读取；macOS 可能要求授权访问浏览器数据</span>
-    </div>
-    <div class="hint" id="dirHint" style="margin-top:9px"></div>
-  </section>
-
-  <section class="card">
-    <div class="row between">
-      <h2 style="margin:0">链接</h2>
-      <span class="hint">一行一个，支持批量 · ⌘↵ 直接下载</span>
-    </div>
-    <textarea id="urls" spellcheck="false" placeholder="https://www.youtube.com/watch?v=fbszJJr9I9U" style="margin-top:11px"></textarea>
-    <div class="row opts">
-      <label title="音频=MP3；视频=最佳画质+音轨合并为 MP4">
-        <input type="radio" name="mode" id="modeAudio" value="audio" checked> 音频 MP3
-      </label>
-      <label>
-        <input type="radio" name="mode" id="modeVideo" value="video"> 视频 MP4
-      </label>
-      <label id="videoQualityLabel" hidden>分辨率
-        <select id="videoQuality">
-          <option value="best">最高画质</option>
-          <option value="1080">最高 1080p</option>
-          <option value="720">最高 720p</option>
-          <option value="480">最高 480p</option>
-          <option value="360">最高 360p</option>
-        </select>
-      </label>
-      <label title="默认只下单个视频，避免误把整张播放列表拖下来">
-        <input type="checkbox" id="allowPlaylist"> 允许整张播放列表
-      </label>
-      <span class="spacer"></span>
-      <button class="ghost" id="btnProbe">预检</button>
-      <button class="ghost" id="btnCopy">复制等效命令</button>
-      <button class="primary" id="btnDownload">下载音频</button>
+    <div class="card-body">
+      <div class="chips" id="chips"><span class="hint">检测中…</span></div>
+      <div class="alert" id="alert" hidden></div>
+      <div class="update-note" id="updateNote" hidden></div>
     </div>
   </section>
 
-  <section class="card" id="probeCard" hidden>
-    <h2>预检结果</h2>
-    <div id="probeList"></div>
+  <!-- 2. 核心工作台：粘贴链接、选择音频/视频模式并一键抓取 -->
+  <section class="card" aria-label="链接抓取">
+    <div class="card-header">
+      <div class="card-header-title">
+        <svg class="ico card-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+        </svg>
+        <h2>抓取链接</h2>
+      </div>
+      <span class="kbd-hint">一行一个，支持批量 <kbd>⌘</kbd><kbd>↵</kbd></span>
+    </div>
+    <div class="card-body">
+      <textarea id="urls" spellcheck="false" placeholder="https://www.youtube.com/watch?v=fbszJJr9I9U"></textarea>
+      <div class="opts">
+        <div class="opts-left">
+          <div class="segmented" role="radiogroup" aria-label="下载模式">
+            <label title="音频=MP3；视频=最佳画质+音轨合并为 MP4">
+              <input type="radio" name="mode" id="modeAudio" value="audio" checked>
+              <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 18V5l12-2v13"/>
+                <circle cx="6" cy="18" r="3"/>
+                <circle cx="18" cy="16" r="3"/>
+              </svg>
+              <span>音频 MP3</span>
+            </label>
+            <label>
+              <input type="radio" name="mode" id="modeVideo" value="video">
+              <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <polygon points="10 9 15 12 10 15 10 9"/>
+              </svg>
+              <span>视频 MP4</span>
+            </label>
+          </div>
+
+          <label class="quality-select" id="videoQualityLabel" hidden>
+            <span>上限</span>
+            <select id="videoQuality">
+              <option value="best">最高画质</option>
+              <option value="1080">最高 1080p</option>
+              <option value="720">最高 720p</option>
+              <option value="480">最高 480p</option>
+              <option value="360">最高 360p</option>
+            </select>
+          </label>
+
+          <label class="check-control" title="默认只下单个视频，避免误把整张播放列表拖下来">
+            <input type="checkbox" id="allowPlaylist">
+            <span>允许整张播放列表</span>
+          </label>
+        </div>
+
+        <div class="opts-right">
+          <button class="subtle" id="btnProbe" type="button">预检</button>
+          <button class="ghost" id="btnCopy" type="button">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <span>复制命令</span>
+          </button>
+          <button class="primary" id="btnDownload" type="button">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span id="btnDownloadLabel">下载音频</span>
+          </button>
+        </div>
+      </div>
+    </div>
   </section>
 
-  <section class="card" id="jobCard" hidden>
-    <div class="row between" style="margin-bottom:8px">
-      <h2 style="margin:0">任务</h2>
+  <!-- 3. 预检结果：紧贴抓取框下方，即时反馈标题与时长 -->
+  <section class="card" id="probeCard" hidden aria-label="预检结果">
+    <div class="card-header">
+      <div class="card-header-title">
+        <svg class="ico card-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <h2>预检结果</h2>
+      </div>
+    </div>
+    <div class="card-body">
+      <div id="probeList"></div>
+    </div>
+  </section>
+
+  <!-- 4. 任务进度与终端输出：实时进度条、深色终端日志、成品文件列表 -->
+  <section class="card" id="jobCard" hidden aria-label="下载任务">
+    <div class="card-header">
+      <div class="card-header-title">
+        <svg class="ico card-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="4 17 10 11 4 5"/>
+          <line x1="12" y1="19" x2="20" y2="19"/>
+        </svg>
+        <h2>任务进度</h2>
+      </div>
       <span class="hint" id="jobMeta"></span>
     </div>
-    <div class="progress"><div id="progressBar"></div></div>
-    <div class="row">
-      <span class="hint" id="jobStatus">准备中…</span>
-      <span class="spacer"></span>
-      <button class="ghost" id="btnCancel">取消</button>
+    <div class="card-body">
+      <div class="progress"><div id="progressBar"></div></div>
+      <div class="row between">
+        <span class="hint" id="jobStatus">准备中…</span>
+        <button class="ghost sm" id="btnCancel" type="button">取消</button>
+      </div>
+      <pre id="log"></pre>
+      <div id="files"></div>
+      <div id="summary"></div>
     </div>
-    <pre id="log"></pre>
-    <div id="files"></div>
-    <div id="summary"></div>
   </section>
 
-  <p class="hint" style="text-align:center;margin-top:20px">
-    音频：<code>-x --audio-format mp3 --audio-quality 0</code> ·
-    视频：按所选最高分辨率取最佳画面并合并音轨；低于上限时自动选更低的可用画质<br>
-    换 <code>player_client</code> 可应对 YouTube 反爬策略变化；触发 bot 验证时可配 <code>--cookies</code>
-  </p>
+  <!-- 5. 输出目录与高级配置：基础落盘路径与反爬认证清晰分区 -->
+  <section class="card" aria-label="输出目录与设置">
+    <div class="card-header">
+      <div class="card-header-title">
+        <svg class="ico card-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+        </svg>
+        <h2>输出目录与高级设置</h2>
+      </div>
+      <span class="hint-mono" id="configHint"></span>
+    </div>
+
+    <!-- 分区 A：目标目录 -->
+    <div class="card-section">
+      <div class="field">
+        <label class="field-label" for="outDir">
+          <span>素材输出路径</span>
+        </label>
+        <div class="input-group">
+          <input type="text" id="outDir" spellcheck="false" placeholder="启动后自动填入">
+          <button class="ghost" id="btnPickFolder" type="button" title="用系统原生对话框选择输出文件夹">选择文件夹…</button>
+          <button class="ghost" id="btnCheckDir" type="button">检测</button>
+          <button class="ghost" id="btnOpenDir" type="button">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              <polyline points="15 3 21 3 21 9"/>
+              <line x1="10" y1="14" x2="21" y2="3"/>
+            </svg>
+            <span>在文件管理器打开</span>
+          </button>
+        </div>
+      </div>
+      <div class="dir-status" id="dirHint"></div>
+    </div>
+
+    <!-- 分区 B：反爬策略与身份登录态 -->
+    <div class="card-section">
+      <div class="section-kicker">
+        <span class="section-kicker-title">反爬与登录态</span>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label class="field-label" for="clientCfg">
+            <span>player_client</span>
+          </label>
+          <input type="text" id="clientCfg" value="web_embedded" spellcheck="false">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="cookiesBrowser">
+            <span>直接读取浏览器登录态</span>
+          </label>
+          <select id="cookiesBrowser">
+            <option value="">不使用浏览器登录态</option>
+            <option value="safari">Safari</option>
+            <option value="chrome">Chrome</option>
+            <option value="firefox">Firefox</option>
+            <option value="edge">Edge</option>
+            <option value="brave">Brave</option>
+            <option value="chromium">Chromium</option>
+          </select>
+        </div>
+
+        <div class="field field-span-2">
+          <label class="field-label" for="cookiesFile" title="YouTube 触发 bots 验证时，填入浏览器导出的 Netscape cookies.txt 绝对路径">
+            <span>Cookies 文件（Netscape cookies.txt）</span>
+            <span class="hint" id="cookiesHint">未配置</span>
+          </label>
+          <div class="input-group">
+            <input type="text" id="cookiesFile" spellcheck="false" placeholder="可选：/Users/me/Downloads/youtube_cookies.txt">
+            <button class="ghost" id="btnPickCookies" type="button">选择文件…</button>
+          </div>
+          <span class="hint">修改浏览器登录态或 Cookies 后点击「保存设置」生效；macOS 读取浏览器时可能请求系统授权。</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部操作栏：外置卷保护开关 + 保存按钮 -->
+    <div class="card-footer">
+      <label class="switch-control" title="外置卷未挂载时拦截下载，防止素材写进系统盘">
+        <input type="checkbox" id="strictVolume">
+        <span>外置卷保护</span>
+        <span class="hint" style="font-weight:400">未挂载时拦截下载，防止写入系统盘</span>
+      </label>
+      <button class="ghost" id="btnSaveConfig" type="button">保存设置</button>
+    </div>
+  </section>
+
+  <!-- 页脚参数说明 -->
+  <footer class="page-footnote">
+    <p>音频默认参数 <code>-x --audio-format mp3 --audio-quality 0</code> · 视频按所选上限取最佳画质并自动合并音轨</p>
+    <p>遇到 YouTube 反爬策略调整时可切换 <code>player_client</code>；触发 bot 验证时配置 <code>--cookies</code></p>
+  </footer>
 </div>
-<div id="toast"></div>
+
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -305,12 +1589,13 @@ function cfg() {
 
 function applyModeUI() {
   const video = currentMode() === 'video';
-  $('#btnDownload').textContent = video ? '下载视频' : '下载音频';
+  $('#btnDownloadLabel').textContent = video ? '下载视频' : '下载音频';
   $('#videoQualityLabel').hidden = !video;
 }
 
 function chip(label, value, state) {
-  return '<span class="chip ' + (state || '') + '"><span class="dot"></span>' + label + ' <b>' + value + '</b></span>';
+  return '<span class="chip ' + (state || '') + '"><span class="dot"></span><span class="chip-label">' +
+    escapeHtml(label) + '</span><b>' + escapeHtml(value) + '</b></span>';
 }
 
 function renderDir(d, ytdlp, ffmpeg) {
@@ -329,12 +1614,12 @@ function renderDir(d, ytdlp, ffmpeg) {
   if (!ffmpeg) blockers.push('未找到 ffmpeg（转 mp3 必需）');
   dirOK = blockers.length === 0;
 
-  const alert = $('#alert');
+  const alertEl = $('#alert');
   if (!dirOK) {
-    alert.textContent = blockers.join(' · ');
-    alert.hidden = false;
+    alertEl.textContent = blockers.join(' · ');
+    alertEl.hidden = false;
   } else {
-    alert.hidden = true;
+    alertEl.hidden = true;
   }
   $('#btnDownload').disabled = !dirOK;
   $('#dirHint').textContent = d.exists
@@ -375,10 +1660,10 @@ function renderProbe(items) {
   $('#probeCard').hidden = false;
   $('#probeList').innerHTML = items.map((it, i) => {
     if (!it.ok) {
-      return '<div class="probe-item"><span class="idx">' + (i + 1) + '</span>' +
+      return '<div class="probe-item"><span class="idx">' + String(i + 1).padStart(2, '0') + '</span>' +
         '<span class="err">' + escapeHtml(it.url) + ' → ' + escapeHtml(it.error) + '</span></div>';
     }
-    return '<div class="probe-item"><span class="idx">' + (i + 1) + '</span>' +
+    return '<div class="probe-item"><span class="idx">' + String(i + 1).padStart(2, '0') + '</span>' +
       '<span class="title">' + escapeHtml(it.title) + '</span>' +
       '<span class="dur">' + escapeHtml(it.duration || '—') + '</span></div>';
   }).join('');
@@ -394,7 +1679,7 @@ async function probe() {
   if (!c.urls.length) { toast('请先粘贴链接'); return; }
   $('#btnProbe').disabled = true;
   $('#probeCard').hidden = false;
-  $('#probeList').innerHTML = '<div class="hint">正在读取标题与时长…</div>';
+  $('#probeList').innerHTML = '<span class="hint">正在读取视频信息…</span>';
   try {
     const r = await api('/api/probe', {
       urls: c.urls, client: c.client, allowPlaylist: c.allowPlaylist,
@@ -427,7 +1712,7 @@ function renderFiles() {
   $('#files').innerHTML = allFiles.map((f) =>
     '<div class="file-item"><span class="name">' + escapeHtml(f.name) + '</span>' +
     '<span class="size">' + fmtBytes(f.size) + '</span>' +
-    '<button class="ghost" data-path="' + escapeHtml(f.path) + '">在文件管理器显示</button></div>'
+    '<button class="ghost" type="button" data-path="' + escapeHtml(f.path) + '">在文件管理器显示</button></div>'
   ).join('');
   $('#files').querySelectorAll('button[data-path]').forEach((b) => {
     b.onclick = () => api('/api/open', { path: b.dataset.path, outDir: $('#outDir').value.trim(), reveal: true })
@@ -437,7 +1722,7 @@ function renderFiles() {
 
 function handleEvent(e) {
   switch (e.type) {
-    case 'job_start':
+    case 'job_start': {
       total = e.total; completed = 0; curPercent = 0; allFiles = [];
       const unit = (e.mode === 'video') ? '个' : '首';
       $('#jobMeta').textContent = '共 ' + total + ' ' + unit + ' · 串行执行';
@@ -445,6 +1730,7 @@ function handleEvent(e) {
       $('#summary').innerHTML = '';
       $('#progressBar').classList.add('indeterminate');
       break;
+    }
     case 'item_start':
       curPercent = 0;
       $('#jobStatus').textContent = '正在下载第 ' + (e.index + 1) + ' / ' + e.total + ((e.mode === 'video') ? ' 个' : ' 首');
@@ -465,7 +1751,7 @@ function handleEvent(e) {
       appendLog(e.ok ? '✅ 完成' : '❌ 失败：' + (e.error || '未知原因'));
       setProgress();
       break;
-    case 'job_done':
+    case 'job_done': {
       $('#jobStatus').textContent = '结束';
       $('#progressBar').classList.remove('indeterminate');
       $('#progressBar').style.width = '100%';
@@ -477,7 +1763,23 @@ function handleEvent(e) {
         (allFiles.length ? ' 文件已保存到 ' + escapeHtml($('#outDir').value.trim()) : '') + '</div>';
       if (es) { es.close(); es = null; }
       break;
+    }
   }
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(text); return; } catch (_) { /* fallback */ }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  const ok = document.execCommand('copy');
+  document.body.removeChild(ta);
+  if (!ok) throw new Error('浏览器禁止写入剪贴板');
 }
 
 async function startDownload() {
@@ -511,9 +1813,10 @@ async function startDownload() {
 $('#btnRefresh').onclick = refreshAll;
 $('#btnUpdateYtdlp').onclick = async () => {
   const button = $('#btnUpdateYtdlp');
+  const label = $('#btnUpdateLabel');
   const note = $('#updateNote');
   button.disabled = true;
-  button.textContent = '正在检查…';
+  label.textContent = '正在检查…';
   note.hidden = false;
   note.textContent = '正在检查更新；若有新版会自动安装。';
   try {
@@ -524,13 +1827,28 @@ $('#btnUpdateYtdlp').onclick = async () => {
     note.textContent = '更新失败：' + e.message;
   } finally {
     button.disabled = false;
-    button.textContent = '检查并更新 yt-dlp';
+    label.textContent = '检查并更新 yt-dlp';
   }
 };
 $('#btnCheckDir').onclick = () => checkDir().then(() => toast('已重新检测'));
 $('#btnOpenDir').onclick = () => api('/api/open', { path: $('#outDir').value.trim(), outDir: $('#outDir').value.trim() })
   .catch((e) => toast(e.message));
 $('#outDir').onchange = () => checkDir();
+$('#btnPickFolder').onclick = async () => {
+  const button = $('#btnPickFolder');
+  button.disabled = true;
+  try {
+    const result = await api('/api/pick-folder', {});
+    if (result.cancelled) return;
+    $('#outDir').value = result.path;
+    await checkDir(result.path);
+    toast('已选择输出目录，点「保存设置」后永久生效');
+  } catch (e) {
+    toast('选择文件夹失败：' + e.message);
+  } finally {
+    button.disabled = false;
+  }
+};
 $('#btnPickCookies').onclick = async () => {
   const button = $('#btnPickCookies');
   button.disabled = true;
@@ -574,7 +1892,7 @@ $('#btnCancel').onclick = async () => {
 $('#btnCopy').onclick = async () => {
   try {
     const r = await api('/api/command', cfg());
-    await navigator.clipboard.writeText(r.command);
+    await copyText(r.command);
     toast('命令已复制，可直接粘到终端');
   } catch (e) { toast('复制失败：' + e.message); }
 };

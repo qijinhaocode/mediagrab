@@ -1,7 +1,7 @@
 {
   "name": "bgm-grab",
   "version": "0.1.0",
-  "description": "Clipboard-to-MP3 local workbench for yt-dlp. 给剪辑人的素材入库台。",
+  "description": "Local audio and video workbench powered by yt-dlp. 给剪辑人的多平台素材入库台。",
   "type": "module",
   "bin": {
     "bgm-grab": "cli.mjs"
@@ -25,6 +25,6 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/qijinhaocode/bgm-grab.git"
+    "url": "https://github.com/qijinhaocode/media-grab.git"
   }
 }

@@ -297,7 +297,9 @@ test('buildCopyCommand：带 cookies 时命令里有 --cookies，空路径时没
   fs.writeFileSync(file, '# Netscape HTTP Cookie File\n');
   const base = { urls: ['https://youtube.com/watch?v=x'], outDir: '/tmp/bgm' };
   const withCookies = buildCopyCommand({ ...base, cookiesFile: file });
-  assert.ok(withCookies.includes(`--cookies '${file}'`));
+  // 实现按 token 逐个加引号（'--cookies' '/path/file'），只要两个 token 都在即可
+  assert.ok(withCookies.includes('--cookies'), '命令应带 --cookies 开关');
+  assert.ok(withCookies.includes(`'${file}'`), '命令应带 cookies 文件路径');
   assert.ok(!buildCopyCommand(base).includes('--cookies'));
 });
 

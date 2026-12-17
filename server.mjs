@@ -1,5 +1,5 @@
 /**
- * BGM Grab - 本地单用户 YouTube 音频下载服务
+ * Media Grab - 本地单用户音视频素材下载服务
  * 零依赖（Node >= 18）：node server.mjs
  * 只监听 127.0.0.1；URL 走 spawn 参数数组 + `--`，不拼 shell。
  * 配置见 config.mjs（env > config.json > 自动推断）。
@@ -225,7 +225,7 @@ function friendlyError(err) {
     return 'YouTube 要求登录验证。请在“直接读取浏览器”中选择已登录 YouTube 的浏览器并保存，或配置有效的 cookies.txt 后重试';
   }
   if (/could not find .*cookies database|could not find .*cookie database/i.test(err)) {
-    return 'yt-dlp 找不到所选浏览器的 Cookie 数据库。请确认选择的是实际使用的浏览器，并完全退出后重启 BGM Grab；仍失败时请改用导出的 Netscape cookies.txt';
+    return 'yt-dlp 找不到所选浏览器的 Cookie 数据库。请确认选择的是实际使用的浏览器，并完全退出后重启 Media Grab；仍失败时请改用导出的 Netscape cookies.txt';
   }
   if (/could not find.*cookie(?:s)? (?:database|file)|cookie(?:s)? (?:file|database).*(?:invalid|expired|not found)|failed to decrypt.*cookie/i.test(err)) {
     return 'cookies 文件无效或已过期，请重新导出 Netscape 格式的 youtube cookies.txt';
@@ -318,6 +318,36 @@ function pickCookiesFile() {
   throw new Error('未找到系统文件选择器（请安装 zenity 或 kdialog）');
 }
 
+/** 系统原生「选择文件夹」对话框，选完返回绝对路径；取消返回空串。 */
+function pickFolder() {
+  if (process.platform === 'darwin') {
+    const script = 'try\nPOSIX path of (choose folder with prompt "Select the output folder for media files")\non error number -128\n"__BGM_PICK_CANCELLED__"\nend try';
+    const r = spawnSync('/usr/bin/osascript', ['-e', script], { encoding: 'utf8', timeout: 120000 });
+    if (r.error) throw r.error;
+    if (r.status !== 0) throw new Error((r.stderr || '系统文件夹选择器无法启动').trim());
+    const selected = (r.stdout || '').trim();
+    return selected === '__BGM_PICK_CANCELLED__' ? '' : selected;
+  }
+  if (process.platform === 'win32') {
+    const script = '[void][Reflection.Assembly]::LoadWithPartialName("System.Windows.Forms"); $d = New-Object System.Windows.Forms.FolderBrowserDialog; if ($d.ShowDialog() -eq "OK") { [Console]::Write($d.SelectedPath) }';
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-STA', '-Command', script], { encoding: 'utf8', timeout: 120000 });
+    if (r.error) throw r.error;
+    if (r.status !== 0) throw new Error((r.stderr || '系统文件夹选择器无法启动').trim());
+    return (r.stdout || '').trim();
+  }
+  for (const [bin, args] of [
+    ['zenity', ['--select-folder', '--title=Select the output folder']],
+    ['kdialog', ['--getexistingdirectory', '']],
+  ]) {
+    const r = spawnSync(bin, args, { encoding: 'utf8', timeout: 120000 });
+    if (r.error?.code === 'ENOENT') continue;
+    if (r.error) throw r.error;
+    if (r.status !== 0) return '';
+    return (r.stdout || '').trim();
+  }
+  throw new Error('未找到系统文件夹选择器（请安装 zenity 或 kdialog）');
+}
+
 /* ---------------- HTTP 路由 ---------------- */
 
 const server = http.createServer(async (req, res) => {
@@ -330,6 +360,12 @@ const server = http.createServer(async (req, res) => {
       html = html.replace('</head>', `<meta name="bgm-token" content="${TOKEN}"></head>`);
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(html);
+      return;
+    }
+
+    if (req.method === 'GET' && p === '/logo.png') {
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' });
+      res.end(fs.readFileSync(path.join(ROOT, 'logo.png')));
       return;
     }
 
@@ -354,6 +390,15 @@ const server = http.createServer(async (req, res) => {
       const file = sanitizeCookiesFile(selected);
       if (!file) return json(res, 400, { error: '选择的路径不是普通文件' });
       return json(res, 200, { path: file });
+    }
+
+    if (req.method === 'POST' && p === '/api/pick-folder') {
+      await readBody(req);
+      const selected = pickFolder();
+      if (!selected) return json(res, 200, { cancelled: true });
+      const resolved = path.resolve(selected);
+      if (!validOutDir(resolved)) return json(res, 400, { error: '所选目录不合法（系统根目录不可作为输出目录）' });
+      return json(res, 200, { path: resolved });
     }
 
     if (req.method === 'POST' && p === '/api/config') {
@@ -566,7 +611,7 @@ server.on('error', (e) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`BGM Grab 已启动: http://${HOST}:${PORT}/`);
+  console.log(`Media Grab 已启动: http://${HOST}:${PORT}/`);
   console.log(`yt-dlp: ${ytDlp() || '未找到（请设置 YT_DLP 或在页面配置）'} ${VERSION || ''}`);
   console.log(`ffmpeg: ${CFG.ffmpeg || '未找到'}`);
   console.log(`输出目录: ${CFG.outDir}`);
