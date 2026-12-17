@@ -1,5 +1,5 @@
 /**
- * Media Grab - 本地单用户音视频素材下载服务
+ * MediaGrab - 本地单用户音视频素材下载服务
  * 零依赖（Node >= 18）：node server.mjs
  * 只监听 127.0.0.1；URL 走 spawn 参数数组 + `--`，不拼 shell。
  * 配置见 config.mjs（env > config.json > 自动推断）。
@@ -225,7 +225,7 @@ function friendlyError(err) {
     return 'YouTube 要求登录验证。请在“直接读取浏览器”中选择已登录 YouTube 的浏览器并保存，或配置有效的 cookies.txt 后重试';
   }
   if (/could not find .*cookies database|could not find .*cookie database/i.test(err)) {
-    return 'yt-dlp 找不到所选浏览器的 Cookie 数据库。请确认选择的是实际使用的浏览器，并完全退出后重启 Media Grab；仍失败时请改用导出的 Netscape cookies.txt';
+    return 'yt-dlp 找不到所选浏览器的 Cookie 数据库。请确认选择的是实际使用的浏览器，并完全退出后重启 MediaGrab；仍失败时请改用导出的 Netscape cookies.txt';
   }
   if (/could not find.*cookie(?:s)? (?:database|file)|cookie(?:s)? (?:file|database).*(?:invalid|expired|not found)|failed to decrypt.*cookie/i.test(err)) {
     return 'cookies 文件无效或已过期，请重新导出 Netscape 格式的 youtube cookies.txt';
@@ -611,7 +611,7 @@ server.on('error', (e) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Media Grab 已启动: http://${HOST}:${PORT}/`);
+  console.log(`MediaGrab 已启动: http://${HOST}:${PORT}/`);
   console.log(`yt-dlp: ${ytDlp() || '未找到（请设置 YT_DLP 或在页面配置）'} ${VERSION || ''}`);
   console.log(`ffmpeg: ${CFG.ffmpeg || '未找到'}`);
   console.log(`输出目录: ${CFG.outDir}`);

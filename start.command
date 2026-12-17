@@ -16,6 +16,6 @@ if [ -n "$NODE_MAJOR" ] && [ "$NODE_MAJOR" -lt 18 ] 2>/dev/null; then
   exit 1
 fi
 
-echo "Media Grab 启动中…  浏览器将自动打开本地地址。"
+echo "MediaGrab 启动中…  浏览器将自动打开本地地址。"
 echo "停止服务：按 Ctrl+C 或关闭本窗口。"
 exec "$NODE_BIN" server.mjs

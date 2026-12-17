@@ -83,10 +83,10 @@ test('配置分层：env > config.json > 推断', () => {
   assert.equal(fromEnv.client, 'web_safari');
 });
 
-test('loadConfig 在干净环境推断出 ~/Downloads/bgm 且不崩', () => {
+test('loadConfig 在干净环境推断出 ~/Downloads/mediagrab 且不崩', () => {
   const dir = tmpDir();
   const cfg = loadConfig({ HOME: dir, PATH: '/usr/bin:/bin', XDG_CONFIG_HOME: path.join(dir, 'xdg') }, dir);
-  assert.equal(cfg.outDir, path.join(dir, 'Downloads', 'bgm'));
+  assert.equal(cfg.outDir, path.join(dir, 'Downloads', 'mediagrab'));
   assert.equal(cfg.ytDlp, null);
   assert.equal(cfg.client, DEFAULT_CLIENT);
 });

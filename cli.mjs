@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** npx bgm-grab 入口：转发到 server.mjs，继承所有参数与环境变量。 */
+/** npx mediagrab 入口：转发到 server.mjs，继承所有参数与环境变量。 */
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

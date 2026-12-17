@@ -1,10 +1,10 @@
 {
-  "name": "bgm-grab",
+  "name": "mediagrab",
   "version": "0.1.0",
   "description": "Local audio and video workbench powered by yt-dlp. 给剪辑人的多平台素材入库台。",
   "type": "module",
   "bin": {
-    "bgm-grab": "cli.mjs"
+    "mediagrab": "cli.mjs"
   },
   "scripts": {
     "start": "node server.mjs",
@@ -25,6 +25,6 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/qijinhaocode/media-grab.git"
+    "url": "https://github.com/qijinhaocode/mediagrab.git"
   }
 }

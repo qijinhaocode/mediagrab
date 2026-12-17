@@ -1,6 +1,6 @@
 /**
  * 配置分层与平台适配 —— 纯函数为主，便于确定性单测。
- * 优先级：环境变量 > ~/.config/bgm-grab/config.json > 自动推断。
+ * 优先级：环境变量 > ~/.config/mediagrab/config.json > 自动推断。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,11 +15,50 @@ export const DEFAULT_PORT = 8765;
 /* ---------------- 配置文件 ---------------- */
 
 export function configDir(env = process.env) {
-  if (env.XDG_CONFIG_HOME) return path.join(env.XDG_CONFIG_HOME, 'bgm-grab');
+  if (env.XDG_CONFIG_HOME) return path.join(env.XDG_CONFIG_HOME, 'mediagrab');
   if (process.platform === 'win32') {
-    return path.join(env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'bgm-grab');
+    return path.join(env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'mediagrab');
   }
-  return path.join(os.homedir(), '.config', 'bgm-grab');
+  return path.join(os.homedir(), '.config', 'mediagrab');
+}
+
+function legacyConfigDirs(env = process.env) {
+  const names = ['media-grab', 'bgm-grab'];
+  if (env.XDG_CONFIG_HOME) return names.map((name) => path.join(env.XDG_CONFIG_HOME, name));
+  let base;
+  if (process.platform === 'win32') {
+    base = env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+  } else {
+    base = path.join(os.homedir(), '.config');
+  }
+  return names.map((name) => path.join(base, name));
+}
+
+/** 首次启动时迁移旧配置；已有的新配置始终优先，不覆盖用户设置。 */
+function migrateLegacyConfig(env = process.env) {
+  const currentDir = configDir(env);
+  const currentFile = path.join(currentDir, 'config.json');
+  if (fs.existsSync(currentFile)) return;
+
+  for (const oldDir of legacyConfigDirs(env)) {
+    const oldFile = path.join(oldDir, 'config.json');
+    if (!fs.existsSync(oldFile)) continue;
+
+    // 目录同级时直接改名，完整保留目录内容；若目标目录已存在则只迁移配置文件。
+    if (!fs.existsSync(currentDir)) {
+      try {
+        fs.renameSync(oldDir, currentDir);
+        return;
+      } catch { /* 回退为只复制配置文件 */ }
+    }
+    fs.mkdirSync(currentDir, { recursive: true });
+    try {
+      fs.copyFileSync(oldFile, currentFile, fs.constants.COPYFILE_EXCL);
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+    }
+    return;
+  }
 }
 
 export function configPath(env = process.env) {
@@ -28,6 +67,7 @@ export function configPath(env = process.env) {
 
 export function readFileConfig(env = process.env) {
   try {
+    migrateLegacyConfig(env);
     const obj = JSON.parse(fs.readFileSync(configPath(env), 'utf8'));
     return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {};
   } catch {
@@ -202,7 +242,7 @@ export function ytDlpChildEnv(env = process.env, home = os.homedir()) {
 
 export function loadConfig(env = process.env, home = os.homedir()) {
   const file = readFileConfig(env);
-  const outDir = env.BGM_OUT_DIR || file.outDir || path.join(home, 'Downloads', 'bgm');
+  const outDir = env.BGM_OUT_DIR || file.outDir || path.join(home, 'Downloads', 'mediagrab');
   const rawPort = env.BGM_PORT || env.PORT || file.port || DEFAULT_PORT;
   const port = Number(rawPort) || DEFAULT_PORT;
   const client = env.BGM_CLIENT || file.client || DEFAULT_CLIENT;

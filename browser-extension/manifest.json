@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Media Grab YouTube Cookie Exporter",
+  "name": "MediaGrab YouTube Cookie Exporter",
   "version": "1.0.0",
   "description": "手动将当前 Chrome 中的 YouTube cookies 导出为 yt-dlp 可用的 Netscape 文件。",
   "permissions": ["cookies", "downloads"],

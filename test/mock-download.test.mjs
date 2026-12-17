@@ -108,7 +108,7 @@ test('mock yt-dlp：完整下载链路成功，产物被捕获', async () => {
     const st = await (await fetch(base + '/api/status')).json();
     const token = st.token;
     assert.equal(st.ytdlp.path, fake);
-    assert.equal(st.outDir, path.join(dir, 'Downloads', 'bgm'));
+    assert.equal(st.outDir, path.join(dir, 'Downloads', 'mediagrab'));
 
     const dl = await api(base, '/api/download', {
       urls: ['https://www.youtube.com/watch?v=mock123'],

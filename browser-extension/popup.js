@@ -25,7 +25,7 @@ button.addEventListener('click', async () => {
     }
     const rows = [
       '# Netscape HTTP Cookie File',
-      '# Exported locally by Media Grab YouTube Cookie Exporter (YouTube + Google auth cookies)',
+      '# Exported locally by MediaGrab YouTube Cookie Exporter (YouTube + Google auth cookies)',
       ...cookies.map((cookie) => {
         const rawDomain = clean(cookie.domain);
         const includeSubdomains = rawDomain.startsWith('.') ? 'TRUE' : 'FALSE';
@@ -47,7 +47,7 @@ button.addEventListener('click', async () => {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     const hasSession = cookies.some((cookie) => /^(SID|__Secure-1PSID|LOGIN_INFO)$/.test(cookie.name));
     status.textContent = hasSession
-      ? `已导出 ${cookies.length} 条 YouTube/Google Cookie。将文件路径填入 Media Grab。`
+      ? `已导出 ${cookies.length} 条 YouTube/Google Cookie。将文件路径填入 MediaGrab。`
       : `已导出 ${cookies.length} 条 Cookie，但未发现 Google 登录会话。请确认此 Chrome 已登录 YouTube。`;
   } catch (error) {
     status.textContent = `导出失败：${error.message}`;

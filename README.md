@@ -1,10 +1,10 @@
-# Media Grab
+# MediaGrab
 
 > Local audio and video workbench powered by yt-dlp. 给剪辑人的多平台素材入库台。
 
-<p align="center"><img src="logo.png" alt="Media Grab 标志" width="240"></p>
+<p align="center"><img src="logo.png" alt="MediaGrab 标志" width="240"></p>
 
-把支持平台的音频或视频素材下载到本地素材盘，并选择 MP3、MP4 和视频分辨率。应用名与仓库名现为 Media Grab；为保持兼容，当前 npm 命令仍是 `npx bgm-grab`，本地配置目录仍叫 `bgm-grab`。
+把支持平台的音频或视频素材下载到本地素材盘，并选择 MP3、MP4 和视频分辨率。应用名、npm 命令、仓库名统一为 **MediaGrab** / `mediagrab`。
 
 ## 为什么存在
 
@@ -19,14 +19,16 @@
 前置依赖：**Node.js >= 18**、**yt-dlp**、**ffmpeg**（后两者需在本机可用）。
 
 ```bash
-# 方式一：npx（推荐，零安装）
-npx bgm-grab
+# npm 发布后可直接运行
+npx mediagrab
 
-# 方式二：clone
-git clone https://github.com/qijinhaocode/media-grab.git
-cd media-grab
+# 从源码运行
+git clone https://github.com/qijinhaocode/mediagrab.git
+cd mediagrab
 node server.mjs
 ```
+
+注意：npm 上已有一个无关的 `media-grab` 同名包，因此本项目统一使用 `mediagrab`。该包尚未发布到 npm；发布前请从源码启动。
 
 启动后浏览器自动打开 `http://127.0.0.1:<PORT>/`（默认 8765）。服务只监听本机，不对外暴露。
 
@@ -35,8 +37,10 @@ node server.mjs
 配置按优先级从高到低读取：
 
 1. **环境变量**：`YT_DLP`（yt-dlp 路径）、`BGM_OUT_DIR`（输出目录）、`BGM_PORT`（端口）、`BGM_CLIENT`（player_client）、`BGM_COOKIES`（可选的 youtube cookies.txt 绝对路径）
-2. **配置文件**：`~/.config/bgm-grab/config.json`
-3. **自动推断**：yt-dlp 从 PATH、pyenv、常见 venv 位置自动发现；输出目录默认 `~/Downloads/bgm`
+2. **配置文件**：`~/.config/mediagrab/config.json`
+3. **自动推断**：yt-dlp 从 PATH、pyenv、常见 venv 位置自动发现；输出目录默认 `~/Downloads/mediagrab`
+
+首次启动时会自动将 `~/.config/bgm-grab/config.json` 或 `~/.config/media-grab/config.json` 迁移到新配置目录；如果新配置已存在，会保留新配置不覆盖。
 
 页面上也提供设置入口，改完即写入配置文件。
 
@@ -51,7 +55,7 @@ node server.mjs
 1. 在 Chrome 打开 `chrome://extensions`，开启「开发者模式」。
 2. 点击「加载已解压的扩展程序」，选择 `browser-extension` 文件夹。
 3. 确认 Chrome 已登录 YouTube，在扩展弹窗点击「导出 youtube_cookies.txt」。
-4. 在 Media Grab 的「Cookies 文件」中点击「选择文件…」选中导出的文件，点击「保存设置」，再预检或下载；也可以手动粘贴文件路径。
+4. 在 MediaGrab 的「Cookies 文件」中点击「选择文件…」选中导出的文件，点击「保存设置」，再预检或下载；也可以手动粘贴文件路径。
 
 扩展由用户手动触发，只在本机生成 Netscape 格式文件，不会上传 Cookie。导出文件包含可复用的登录凭据，请勿分享、上传或提交到 Git。若同时设置浏览器来源和 cookies 文件，优先使用 cookies 文件。
 
@@ -76,13 +80,13 @@ node server.mjs
 - **Deno（可选）**：供 yt-dlp 运行部分站点所需的 JavaScript challenge 代码；是否需要取决于站点和 yt-dlp 配置。
 - **Chrome 扩展（Manifest V3）**：由用户手动导出 YouTube 登录 cookies，供本机 yt-dlp 使用。
 
-YouTube 的部分下载场景还可能需要 PO Token provider（例如 [bgutil-ytdlp-pot-provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider)）。这是 yt-dlp 的可选扩展，不是 Media Grab 自带组件；是否需要由当前 YouTube 的验证策略决定。
+YouTube 的部分下载场景还可能需要 PO Token provider（例如 [bgutil-ytdlp-pot-provider](https://github.com/Brainicism/bgutil-ytdlp-pot-provider)）。这是 yt-dlp 的可选扩展，不是 MediaGrab 自带组件；是否需要由当前 YouTube 的验证策略决定。
 
 ## 致谢
 
-Media Grab 的站点解析和下载能力建立在 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 之上。感谢 yt-dlp 的维护者和贡献者持续维护众多站点的 extractor、修复平台变化，并提供清晰的命令行与集成接口。站点支持情况请以 [yt-dlp 支持的网站列表](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) 为准。
+MediaGrab 的站点解析和下载能力建立在 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 之上。感谢 yt-dlp 的维护者和贡献者持续维护众多站点的 extractor、修复平台变化，并提供清晰的命令行与集成接口。站点支持情况请以 [yt-dlp 支持的网站列表](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) 为准。
 
-同时感谢 [FFmpeg](https://ffmpeg.org/) 项目及其贡献者提供媒体转换和音视频合并工具。Media Grab 与 yt-dlp、FFmpeg 均为独立项目，并非其官方产品。
+同时感谢 [FFmpeg](https://ffmpeg.org/) 项目及其贡献者提供媒体转换和音视频合并工具。MediaGrab 与 yt-dlp、FFmpeg 均为独立项目，并非其官方产品。
 
 ## 测试
 
