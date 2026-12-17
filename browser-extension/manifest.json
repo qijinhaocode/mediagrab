@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "BGM Grab YouTube Cookie Exporter",
+  "version": "1.0.0",
+  "description": "手动将当前 Chrome 中的 YouTube cookies 导出为 yt-dlp 可用的 Netscape 文件。",
+  "permissions": ["cookies", "downloads"],
+  "host_permissions": [
+    "https://youtube.com/*",
+    "https://*.youtube.com/*",
+    "https://google.com/*",
+    "https://*.google.com/*"
+  ],
+  "action": {
+    "default_title": "导出 YouTube Cookies",
+    "default_popup": "popup.html"
+  }
+}

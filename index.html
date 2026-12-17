@@ -51,6 +51,8 @@
   #outDir { flex: 1; min-width: 260px; font-family: var(--mono); font-size: 12.5px; }
   #urls { width: 100%; min-height: 130px; resize: vertical; font-family: var(--mono); font-size: 12.5px; line-height: 1.7; }
   #client { width: 150px; font-family: var(--mono); font-size: 12.5px; padding: 6px 9px; }
+  #cookiesFile { flex: 1; min-width: 280px; font-family: var(--mono); font-size: 12.5px; padding: 7px 9px; }
+  label.cookies { flex: 1; min-width: 320px; gap: 8px; color: var(--muted); font-size: 12.5px; }
   button {
     font: inherit; font-weight: 520; border-radius: 9px; padding: 8px 15px;
     border: 1px solid transparent; cursor: pointer; transition: background .15s, opacity .15s;
@@ -154,6 +156,26 @@
       <span class="spacer"></span>
       <button class="ghost" id="btnSaveConfig">保存设置</button>
     </div>
+    <div class="row" style="margin-top:10px">
+      <label class="cookies" title="YouTube 触发 bots 验证时，填入浏览器导出的 Netscape cookies.txt 绝对路径">
+        Cookies 文件 <input type="text" id="cookiesFile" spellcheck="false" placeholder="可选：/Users/me/Downloads/youtube_cookies.txt">
+      </label>
+      <span class="hint" id="cookiesHint">未配置</span>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>或直接读取浏览器
+        <select id="cookiesBrowser">
+          <option value="">不使用浏览器登录态</option>
+          <option value="safari">Safari</option>
+          <option value="chrome">Chrome</option>
+          <option value="firefox">Firefox</option>
+          <option value="edge">Edge</option>
+          <option value="brave">Brave</option>
+          <option value="chromium">Chromium</option>
+        </select>
+      </label>
+      <span class="hint">保存后自动读取；macOS 可能要求授权访问浏览器数据</span>
+    </div>
     <div class="hint" id="dirHint" style="margin-top:9px"></div>
   </section>
 
@@ -204,7 +226,7 @@
   <p class="hint" style="text-align:center;margin-top:20px">
     音频：<code>-x --audio-format mp3 --audio-quality 0</code> ·
     视频：<code>-f 'bv*+ba/b' --merge-output-format mp4</code>（最佳画质+音轨合并）<br>
-    换 <code>player_client</code> 可应对 YouTube 反爬策略变化
+    换 <code>player_client</code> 可应对 YouTube 反爬策略变化；触发 bot 验证时可配 <code>--cookies</code>
   </p>
 </div>
 <div id="toast"></div>
@@ -257,6 +279,8 @@ function cfg() {
   return {
     outDir: $('#outDir').value.trim(),
     client: currentClient(),
+    cookiesFile: $('#cookiesFile').value.trim(),
+    cookiesFromBrowser: $('#cookiesBrowser').value,
     allowPlaylist: $('#allowPlaylist').checked,
     mode: currentMode(),
     urls: $('#urls').value.split(/[\n\r]+/).flatMap((l) => l.trim().split(/\s+/)).filter(Boolean),
@@ -319,6 +343,9 @@ async function refreshAll() {
     envCache = { ytdlp: s.ytdlp, ffmpeg: s.ffmpeg };
     $('#outDir').value = s.outDir;
     $('#clientCfg').value = s.defaultClient;
+    $('#cookiesFile').value = s.cookiesFile || '';
+    $('#cookiesBrowser').value = s.cookiesFromBrowser || '';
+    $('#cookiesHint').textContent = s.cookiesFile ? '已配置' : '未配置（触发 bot 验证时再导出）';
     if (s.dir && s.dir.strict !== undefined) $('#strictVolume').checked = !!s.dir.strict;
     $('#configHint').textContent = '配置文件：' + (s.configPath || '');
     renderDir(s.dir, s.ytdlp, s.ffmpeg);
@@ -352,7 +379,10 @@ async function probe() {
   $('#probeCard').hidden = false;
   $('#probeList').innerHTML = '<div class="hint">正在读取标题与时长…</div>';
   try {
-    const r = await api('/api/probe', { urls: c.urls, client: c.client, allowPlaylist: c.allowPlaylist });
+    const r = await api('/api/probe', {
+      urls: c.urls, client: c.client, allowPlaylist: c.allowPlaylist,
+      cookiesFile: c.cookiesFile, cookiesFromBrowser: c.cookiesFromBrowser,
+    });
     renderProbe(r.items);
   } catch (e) {
     $('#probeList').innerHTML = '<div class="probe-item"><span class="err">' + escapeHtml(e.message) + '</span></div>';
@@ -471,12 +501,17 @@ $('#btnSaveConfig').onclick = async () => {
     await api('/api/config', {
       outDir: $('#outDir').value.trim(),
       client: currentClient(),
+      cookiesFile: $('#cookiesFile').value.trim(),
+      cookiesFromBrowser: $('#cookiesBrowser').value,
       strictVolume: $('#strictVolume').checked,
     });
-    toast('设置已保存，下次启动生效');
+    $('#cookiesHint').textContent = $('#cookiesFile').value.trim() ? '已配置' : '未配置（触发 bot 验证时再导出）';
+    toast('设置已保存，立即生效');
   } catch (e) { toast('保存失败：' + e.message); }
 };
 $('#clientCfg').onchange = () => toast('改完记得点「保存设置」');
+$('#cookiesFile').onchange = () => toast('改完记得点「保存设置」');
+$('#cookiesBrowser').onchange = () => toast('改完记得点「保存设置」');
 $('#modeAudio').onchange = applyModeUI;
 $('#modeVideo').onchange = applyModeUI;
 applyModeUI();

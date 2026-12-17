@@ -8,6 +8,7 @@ import {
   findOnPath, sanitizeClient, validOutDir, validUrl, parseUrls,
   buildCopyCommand, outputTemplate, dirStatus, resolveDeno, ytDlpChildEnv,
   buildExtractorArgs, hasBgutilPlugin, sanitizeMode, outputExts, downloadArgs,
+  sanitizeCookiesFile, cookiesArgs,
 } from '../config.mjs';
 
 function tmpDir() {
@@ -252,4 +253,66 @@ test('buildCopyCommand 两模式命令正确且互斥', () => {
 test('buildCopyCommand 默认（不给 mode）仍是音频，向后兼容', () => {
   const cmd = buildCopyCommand({ urls: ['https://youtube.com/watch?v=x'], outDir: '/tmp/bgm' });
   assert.ok(cmd.includes('--audio-format mp3'));
+});
+
+// ---- STORY-005 cookies.txt 支持 ----
+test('sanitizeCookiesFile：接受真实普通文件，拒绝空路径/目录/不存在文件', () => {
+  const dir = tmpDir();
+  const file = path.join(dir, 'youtube_cookies.txt');
+  fs.writeFileSync(file, '# Netscape HTTP Cookie File\n');
+  assert.equal(sanitizeCookiesFile(file), file);
+  assert.equal(sanitizeCookiesFile(`  "${file}"  `), file);
+  assert.equal(sanitizeCookiesFile(dir), '');
+  assert.equal(sanitizeCookiesFile(path.join(dir, 'missing.txt')), '');
+  assert.equal(sanitizeCookiesFile(''), '');
+  assert.equal(sanitizeCookiesFile(null), '');
+});
+
+test('sanitizeCookiesFile：展开 ~ 到 home', () => {
+  const dir = tmpDir();
+  const file = path.join(dir, 'youtube_cookies.txt');
+  fs.writeFileSync(file, '# Netscape HTTP Cookie File\n');
+  assert.equal(sanitizeCookiesFile('~/youtube_cookies.txt', dir), file);
+});
+
+test('cookiesArgs：无有效文件时返回空数组，不污染历史参数', () => {
+  assert.deepEqual(cookiesArgs(''), []);
+  assert.deepEqual(cookiesArgs('/definitely/missing/cookies.txt'), []);
+});
+
+test('cookiesArgs / downloadArgs：有效 cookies 文件路径传成 --cookies 参数', () => {
+  const dir = tmpDir();
+  const file = path.join(dir, 'youtube_cookies.txt');
+  fs.writeFileSync(file, '# Netscape HTTP Cookie File\n');
+  assert.deepEqual(cookiesArgs(file), ['--cookies', file]);
+  const args = downloadArgs('client_android', 'audio', file);
+  assert.ok(args.includes('--cookies'));
+  assert.ok(args.includes(file));
+  assert.ok(args.indexOf('--cookies') < args.indexOf('--extractor-args'));
+});
+
+test('buildCopyCommand：带 cookies 时命令里有 --cookies，空路径时没有', () => {
+  const dir = tmpDir();
+  const file = path.join(dir, 'youtube cookies.txt');
+  fs.writeFileSync(file, '# Netscape HTTP Cookie File\n');
+  const base = { urls: ['https://youtube.com/watch?v=x'], outDir: '/tmp/bgm' };
+  const withCookies = buildCopyCommand({ ...base, cookiesFile: file });
+  assert.ok(withCookies.includes(`--cookies '${file}'`));
+  assert.ok(!buildCopyCommand(base).includes('--cookies'));
+});
+
+test('loadConfig：cookiesFile 支持 config.json 与 BGM_COOKIES 环境变量', () => {
+  const dir = tmpDir();
+  const fileA = path.join(dir, 'a.txt');
+  const fileB = path.join(dir, 'b.txt');
+  fs.writeFileSync(fileA, '# a\n');
+  fs.writeFileSync(fileB, '# b\n');
+  const env = {
+    HOME: dir,
+    PATH: '/usr/bin:/bin',
+    XDG_CONFIG_HOME: path.join(dir, 'xdg'),
+  };
+  writeFileConfig({ cookiesFile: fileA }, env);
+  assert.equal(loadConfig(env, dir).cookiesFile, fileA);
+  assert.equal(loadConfig({ ...env, BGM_COOKIES: fileB }, dir).cookiesFile, fileB);
 });

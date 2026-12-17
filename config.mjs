@@ -208,16 +208,62 @@ export function loadConfig(env = process.env, home = os.homedir()) {
   const client = env.BGM_CLIENT || file.client || DEFAULT_CLIENT;
   const strictRaw = env.BGM_STRICT_VOLUME ?? file.strictVolume;
   const strictVolume = strictRaw === undefined ? null : ['1', 'true', 'yes'].includes(String(strictRaw).toLowerCase());
+  const cookiesRaw = env.BGM_COOKIES || env.BGM_COOKIES_FILE || file.cookiesFile || '';
+  const cookiesFromBrowser = sanitizeCookiesFromBrowser(env.BGM_COOKIES_FROM_BROWSER || file.cookiesFromBrowser || '');
 
   return {
     outDir: path.resolve(outDir),
     port,
     client: sanitizeClient(client),
     strictVolume,
+    cookiesFile: sanitizeCookiesFile(cookiesRaw, home),
+    cookiesFromBrowser,
     ytDlp: resolveYtDlp(env, home),
     ffmpeg: resolveFfmpeg(env),
     configPath: configPath(env),
   };
+}
+
+/**
+ * 可选的 Netscape cookies.txt。只接受已存在的普通文件，避免把目录或乱码路径传给 yt-dlp。
+ * 支持 ~ 展开与两端引号（从 Finder "拷贝路径" 时常见）。
+ */
+export function sanitizeCookiesFile(p, home = os.homedir()) {
+  if (p === null || p === undefined) return '';
+  let s = String(p).trim();
+  if (!s) return '';
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    s = s.slice(1, -1).trim();
+  }
+  if (s === '~') s = home;
+  else if (s.startsWith('~/')) s = path.join(home, s.slice(2));
+  s = path.resolve(s);
+  try {
+    return fs.statSync(s).isFile() ? s : '';
+  } catch {
+    return '';
+  }
+}
+
+/** 生成 yt-dlp 的 cookies 参数；空路径返回空数组，保持历史调用零影响。 */
+export function cookiesArgs(file, home = os.homedir()) {
+  const valid = sanitizeCookiesFile(file, home);
+  return valid ? ['--cookies', valid] : [];
+}
+
+/** yt-dlp browser cookie source, optionally with profile: chrome:Profile 1 */
+export function sanitizeCookiesFromBrowser(value) {
+  const s = String(value || '').trim();
+  if (!s) return '';
+  const [browser, ...profile] = s.split(':');
+  const supported = new Set(['chrome', 'chromium', 'firefox', 'safari', 'edge', 'opera', 'brave', 'vivaldi', 'whale']);
+  if (!supported.has(browser.toLowerCase())) return '';
+  return browser.toLowerCase() + (profile.length ? `:${profile.join(':').trim()}` : '');
+}
+
+export function browserCookiesArgs(value) {
+  const valid = sanitizeCookiesFromBrowser(value);
+  return valid ? ['--cookies-from-browser', valid] : [];
 }
 
 export function sanitizeClient(client) {
@@ -324,25 +370,28 @@ export function outputTemplate(outDir) {
  * audio：原样保留历史参数，确保已验证行为不变。
  * video：最佳画质视频流 + 最佳音轨，自动合并成 mp4。
  */
-export function downloadArgs(client = DEFAULT_CLIENT, mode = 'audio') {
+export function downloadArgs(client = DEFAULT_CLIENT, mode = 'audio', cookiesFile = '', cookiesFromBrowser = '') {
   const head = ['--ignore-config'];
   if (sanitizeMode(mode) === 'video') {
     head.push('-f', 'bv*+ba/b', '--merge-output-format', 'mp4');
   } else {
     head.push('-x', '--audio-format', 'mp3', '--audio-quality', '0');
   }
+  head.push(...(cookiesFile ? cookiesArgs(cookiesFile) : browserCookiesArgs(cookiesFromBrowser)));
   head.push('--extractor-args', buildExtractorArgs(client), '--newline', '--no-warnings');
   return head;
 }
 
-export function buildCopyCommand({ urls, outDir, client = DEFAULT_CLIENT, allowPlaylist = false, mode = 'audio' }) {
+export function buildCopyCommand({ urls, outDir, client = DEFAULT_CLIENT, allowPlaylist = false, mode = 'audio', cookiesFile = '', cookiesFromBrowser = '' }) {
   const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
   const isVideo = sanitizeMode(mode) === 'video';
+  const cookieArgs = cookiesFile ? cookiesArgs(cookiesFile) : browserCookiesArgs(cookiesFromBrowser);
   const head = [
     'yt-dlp --ignore-config \\',
     ...(isVideo
       ? ['  -f \'bv*+ba/b\' --merge-output-format mp4 \\']
       : ['  -x --audio-format mp3 --audio-quality 0 \\']),
+    ...(cookieArgs.length ? [`  ${cookieArgs.map(q).join(' ')} \\`] : []),
     `  --extractor-args ${q(buildExtractorArgs(client))} \\`,
   ];
   if (!allowPlaylist) head.push('  --no-playlist \\');

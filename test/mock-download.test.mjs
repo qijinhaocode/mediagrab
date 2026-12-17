@@ -191,6 +191,72 @@ exit 0
   return fake;
 }
 
+// ---- STORY-005 cookies.txt 端到端（假 yt-dlp 校验 --cookies 参数）----
+function makeFakeCookiesYtDlp(dir) {
+  const fake = path.join(dir, 'yt-dlp-cookies');
+  const script = `#!/bin/sh
+found=0
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "--cookies" ]; then
+    [ -f "$arg" ] || { echo "cookies file missing: $arg" >&2; exit 3; }
+    found=1
+  fi
+  prev="$arg"
+done
+if [ "$found" != "1" ]; then echo "missing --cookies" >&2; exit 2; fi
+out=""
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "-o" ]; then out="$arg"; fi
+  prev="$arg"
+done
+name=$(printf '%s' "$out" | sed 's/%(title)s/mock-cookies/g; s/%(ext)s/mp3/g')
+printf 'ID3 cookies mock' > "$name"
+echo "[download] 100% of 1.00MiB in 00:00:01"
+exit 0
+`;
+  fs.writeFileSync(fake, script, { mode: 0o755 });
+  return fake;
+}
+
+test('mock yt-dlp：cookies.txt 路径被传成 --cookies 且能保存配置', async () => {
+  const dir = tmpDir();
+  const outDir = path.join(dir, 'out');
+  fs.mkdirSync(outDir, { recursive: true });
+  const cookiesFile = path.join(dir, 'youtube_cookies.txt');
+  fs.writeFileSync(cookiesFile, '# Netscape HTTP Cookie File\n');
+  const fake = makeFakeCookiesYtDlp(dir);
+  const { child, port } = await startServer({
+    YT_DLP: fake,
+    XDG_CONFIG_HOME: path.join(dir, 'xdg'),
+    BGM_PORT: '18905',
+  });
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    const st = await (await fetch(base + '/api/status')).json();
+    assert.equal(st.cookiesFile, '');
+
+    const saved = await api(base, '/api/config', { cookiesFile: cookiesFile }, st.token);
+    assert.equal(saved.status, 200);
+    const st2 = await (await fetch(base + '/api/status')).json();
+    assert.equal(st2.cookiesFile, cookiesFile);
+
+    const dl = await api(base, '/api/download', {
+      urls: ['https://www.youtube.com/watch?v=mockcookies'],
+      outDir,
+      cookiesFile,
+    }, st2.token);
+    assert.equal(dl.status, 200);
+    const events = await collectSse(base, dl.json.jobId);
+    const done = events.find((e) => e.type === 'job_done');
+    assert.equal(done?.ok, 1, '假 yt-dlp 校验通过才算 cookies 参数传对');
+    assert.ok(events.some((e) => e.type === 'item_done' && e.files?.some((f) => f.name === 'mock-cookies.mp3')));
+  } finally {
+    child.kill();
+  }
+});
+
 test('mock yt-dlp：视频模式传对参数并捕获 mp4 产物', async () => {
   const dir = tmpDir();
   const outDir = path.join(dir, 'out');

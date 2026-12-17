@@ -14,7 +14,7 @@ import {
   DEFAULT_CLIENT, loadConfig, writeFileConfig, dirStatus, validOutDir, validUrl,
   parseUrls, buildCopyCommand, sanitizeClient, sanitizeMode, outputExts,
   fileManagerBin, fileManagerArgs, outputTemplate, ytDlpChildEnv, buildExtractorArgs,
-  downloadArgs,
+  downloadArgs, sanitizeCookiesFile, sanitizeCookiesFromBrowser, browserCookiesArgs,
 } from './config.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -35,6 +35,28 @@ function versionOf(bin) {
   }
 }
 let VERSION = versionOf(ytDlp());
+
+/**
+ * 请求体里显式传了 cookiesFile 就以请求体为准（空串表示临时不用 cookies）；
+ * 没传才回落到服务启动配置。这样可以在页面临时清空而无需改配置文件。
+ */
+function cookiesFromBody(body) {
+  if (!body || !Object.prototype.hasOwnProperty.call(body, 'cookiesFile')) {
+    return { ok: true, value: CFG.cookiesFile || '' };
+  }
+  const raw = String(body.cookiesFile ?? '').trim();
+  if (!raw) return { ok: true, value: '' };
+  const valid = sanitizeCookiesFile(raw);
+  return valid
+    ? { ok: true, value: valid }
+    : { ok: false, error: 'cookies 文件不存在或不是普通文件' };
+}
+function browserCookiesFromBody(body) {
+  const source = body?.cookiesFromBrowser === undefined
+    ? CFG.cookiesFromBrowser
+    : sanitizeCookiesFromBrowser(body.cookiesFromBrowser);
+  return source ? browserCookiesArgs(source) : [];
+}
 
 /* ---------------- 进程运行 ---------------- */
 
@@ -86,9 +108,11 @@ function runProcess(bin, args, { timeoutMs, onLine, onStderrLine }) {
 
 /* ---------------- 预检 ---------------- */
 
-async function probeOne(bin, url, client, allowPlaylist) {
+async function probeOne(bin, url, client, allowPlaylist, cookiesFile = '', browserCookieArgs = []) {
   const args = [
     '--ignore-config',
+    ...(cookiesFile ? ['--cookies', cookiesFile] : []),
+    ...(!cookiesFile ? browserCookieArgs : []),
     '--extractor-args', buildExtractorArgs(client),
     '--skip-download',
     '--no-warnings',
@@ -152,7 +176,7 @@ function diffFiles(before, after) {
 }
 
 async function runJob(job) {
-  const { urls, outDir, client, allowPlaylist, mode } = job;
+  const { urls, outDir, client, allowPlaylist, mode, cookiesFile, cookiesFromBrowser } = job;
   emit(job, { type: 'job_start', total: urls.length, outDir, mode });
   let okCount = 0, failCount = 0;
 
@@ -162,7 +186,7 @@ async function runJob(job) {
     emit(job, { type: 'item_start', index: i, total: urls.length, url, mode });
     const before = snapshotFiles(outDir, mode);
 
-    const args = [...downloadArgs(client, mode), '-o', outputTemplate(outDir)];
+    const args = [...downloadArgs(client, mode, cookiesFile, cookiesFromBrowser), '-o', outputTemplate(outDir)];
     if (!allowPlaylist) args.push('--no-playlist');
     args.push('--', url);
 
@@ -196,6 +220,15 @@ function friendlyError(err) {
   if (!err) return err;
   if (/Requested format is not available/i.test(err)) {
     return 'YouTube 未返回可下载的媒体流（SABR/PO Token 或网络抖动），请重试；若持续失败，确认 yt-dlp 已升级且 bgutil PO Token 插件可用';
+  }
+  if (/Sign in to confirm you['’]?re not a bot|LOGIN_REQUIRED/i.test(err)) {
+    return 'YouTube 要求登录验证。请在“直接读取浏览器”中选择已登录 YouTube 的浏览器并保存，或配置有效的 cookies.txt 后重试';
+  }
+  if (/could not find .*cookies database|could not find .*cookie database/i.test(err)) {
+    return 'yt-dlp 找不到所选浏览器的 Cookie 数据库。请确认选择的是实际使用的浏览器，并完全退出后重启 BGM Grab；仍失败时请改用导出的 Netscape cookies.txt';
+  }
+  if (/could not find.*cookie(?:s)? (?:database|file)|cookie(?:s)? (?:file|database).*(?:invalid|expired|not found)|failed to decrypt.*cookie/i.test(err)) {
+    return 'cookies 文件无效或已过期，请重新导出 Netscape 格式的 youtube cookies.txt';
   }
   return err;
 }
@@ -242,6 +275,8 @@ function statusPayload() {
     outDir: CFG.outDir,
     dir: dirStatus(CFG.outDir, CFG.strictVolume),
     defaultClient: CFG.client,
+    cookiesFile: CFG.cookiesFile || '',
+    cookiesFromBrowser: CFG.cookiesFromBrowser || '',
     port: PORT,
     configPath: CFG.configPath,
     token: TOKEN,
@@ -288,6 +323,21 @@ const server = http.createServer(async (req, res) => {
       const patch = {};
       if (body.outDir && validOutDir(body.outDir)) patch.outDir = path.resolve(body.outDir);
       if (body.client) patch.client = sanitizeClient(body.client);
+      if (body.cookiesFile !== undefined) {
+        const raw = String(body.cookiesFile ?? '').trim();
+        if (!raw) {
+          patch.cookiesFile = '';
+        } else {
+          const valid = sanitizeCookiesFile(raw);
+          if (!valid) return json(res, 400, { error: 'cookies 文件不存在或不是普通文件' });
+          patch.cookiesFile = valid;
+        }
+      }
+      if (body.cookiesFromBrowser !== undefined) {
+        const source = sanitizeCookiesFromBrowser(body.cookiesFromBrowser);
+        if (String(body.cookiesFromBrowser).trim() && !source) return json(res, 400, { error: '不支持的浏览器 Cookie 来源' });
+        patch.cookiesFromBrowser = source;
+      }
       if (body.port !== undefined) {
         const n = Number(body.port);
         if (n >= 1 && n <= 65535) patch.port = n;
@@ -310,13 +360,15 @@ const server = http.createServer(async (req, res) => {
       if (!urls.length) return json(res, 400, { error: '没有有效的 http(s) 链接' });
       const client = sanitizeClient(body.client || CFG.client);
       const allowPlaylist = !!body.allowPlaylist;
+      const ck = cookiesFromBody(body);
+      if (!ck.ok) return json(res, 400, { error: ck.error });
 
       const items = new Array(urls.length);
       let cursor = 0;
       const worker = async () => {
         while (cursor < urls.length) {
           const idx = cursor++;
-          items[idx] = await probeOne(ytDlp(), urls[idx], client, allowPlaylist);
+          items[idx] = await probeOne(ytDlp(), urls[idx], client, allowPlaylist, ck.value, browserCookiesFromBody(body));
         }
       };
       await Promise.all([worker(), worker(), worker()]);
@@ -327,12 +379,16 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const urls = parseUrls(body.urls).filter(validUrl);
       const outDir = validOutDir(body.outDir) ? body.outDir : CFG.outDir;
+      const ck = cookiesFromBody(body);
+      if (!ck.ok) return json(res, 400, { error: ck.error });
       return json(res, 200, {
         command: buildCopyCommand({
           urls, outDir,
           client: sanitizeClient(body.client || CFG.client),
           allowPlaylist: !!body.allowPlaylist,
           mode: sanitizeMode(body.mode),
+          cookiesFile: ck.value,
+          cookiesFromBrowser: sanitizeCookiesFromBrowser(body.cookiesFromBrowser ?? CFG.cookiesFromBrowser),
         }),
       });
     }
@@ -342,6 +398,8 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const urls = parseUrls(body.urls).filter(validUrl);
       const outDir = validOutDir(body.outDir) ? path.resolve(body.outDir) : CFG.outDir;
+      const ck = cookiesFromBody(body);
+      if (!ck.ok) return json(res, 400, { error: ck.error });
       if (!urls.length) return json(res, 400, { error: '没有有效的 http(s) 链接' });
       // 内置路径不存在时自动创建（外置卷 /Volumes/ 不自动建，避免误写）
       if (!/^\/Volumes\//.test(outDir) && !fs.existsSync(outDir)) {
@@ -358,6 +416,7 @@ const server = http.createServer(async (req, res) => {
         client: sanitizeClient(body.client || CFG.client),
         allowPlaylist: !!body.allowPlaylist,
         mode: sanitizeMode(body.mode),
+        cookiesFile: ck.value,
         clients: new Set(), history: [], status: 'running',
         cancelled: false, createdAt: Date.now(),
       };
