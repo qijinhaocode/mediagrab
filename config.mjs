@@ -276,6 +276,17 @@ export function sanitizeMode(mode) {
   return String(mode || 'audio').toLowerCase() === 'video' ? 'video' : 'audio';
 }
 
+/** Video height cap. "best" preserves the original best-quality behavior. */
+export function sanitizeResolution(resolution) {
+  const value = String(resolution || 'best').toLowerCase();
+  return ['best', '1080', '720', '480', '360'].includes(value) ? value : 'best';
+}
+
+export function videoFormatSelector(resolution = 'best') {
+  const height = sanitizeResolution(resolution);
+  return height === 'best' ? 'bv*+ba/b' : `bv*[height<=${height}]+ba/b[height<=${height}]`;
+}
+
 /** 各模式认的产物扩展名（用于 diff 捕获新文件）。 */
 export function outputExts(mode) {
   return sanitizeMode(mode) === 'video'
@@ -370,10 +381,10 @@ export function outputTemplate(outDir) {
  * audio：原样保留历史参数，确保已验证行为不变。
  * video：最佳画质视频流 + 最佳音轨，自动合并成 mp4。
  */
-export function downloadArgs(client = DEFAULT_CLIENT, mode = 'audio', cookiesFile = '', cookiesFromBrowser = '') {
+export function downloadArgs(client = DEFAULT_CLIENT, mode = 'audio', cookiesFile = '', cookiesFromBrowser = '', resolution = 'best') {
   const head = ['--ignore-config'];
   if (sanitizeMode(mode) === 'video') {
-    head.push('-f', 'bv*+ba/b', '--merge-output-format', 'mp4');
+    head.push('-f', videoFormatSelector(resolution), '--merge-output-format', 'mp4');
   } else {
     head.push('-x', '--audio-format', 'mp3', '--audio-quality', '0');
   }
@@ -382,14 +393,14 @@ export function downloadArgs(client = DEFAULT_CLIENT, mode = 'audio', cookiesFil
   return head;
 }
 
-export function buildCopyCommand({ urls, outDir, client = DEFAULT_CLIENT, allowPlaylist = false, mode = 'audio', cookiesFile = '', cookiesFromBrowser = '' }) {
+export function buildCopyCommand({ urls, outDir, client = DEFAULT_CLIENT, allowPlaylist = false, mode = 'audio', cookiesFile = '', cookiesFromBrowser = '', resolution = 'best' }) {
   const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
   const isVideo = sanitizeMode(mode) === 'video';
   const cookieArgs = cookiesFile ? cookiesArgs(cookiesFile) : browserCookiesArgs(cookiesFromBrowser);
   const head = [
     'yt-dlp --ignore-config \\',
     ...(isVideo
-      ? ['  -f \'bv*+ba/b\' --merge-output-format mp4 \\']
+      ? [`  -f ${q(videoFormatSelector(resolution))} --merge-output-format mp4 \\`]
       : ['  -x --audio-format mp3 --audio-quality 0 \\']),
     ...(cookieArgs.length ? [`  ${cookieArgs.map(q).join(' ')} \\`] : []),
     `  --extractor-args ${q(buildExtractorArgs(client))} \\`,

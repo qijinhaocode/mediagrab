@@ -38,6 +38,8 @@ node server.mjs
 
 页面上也提供设置入口，改完即写入配置文件。
 
+环境检查区提供「检查并更新 yt-dlp」按钮。它调用 yt-dlp 自带的 `--update` 更新器；独立发布版可直接检查并更新。若 yt-dlp 是通过 pip 或系统包管理器安装，页面会提示按原安装方式更新。旁边的「yt-dlp 支持的网站」链接指向上游维护的站点列表。
+
 ### YouTube bot 验证
 
 如果视频本身正常、但报 `Sign in to confirm you're not a bot`，YouTube 可能要求登录验证。可在设置里选择「直接读取浏览器」并保存，yt-dlp 会通过 `--cookies-from-browser` 读取 Safari、Chrome、Firefox、Edge、Brave 或 Chromium 的登录态；macOS 可能会要求授权访问浏览器数据。
@@ -47,13 +49,13 @@ node server.mjs
 1. 在 Chrome 打开 `chrome://extensions`，开启「开发者模式」。
 2. 点击「加载已解压的扩展程序」，选择 `browser-extension` 文件夹。
 3. 确认 Chrome 已登录 YouTube，在扩展弹窗点击「导出 youtube_cookies.txt」。
-4. 在 BGM Grab 的「Cookies 文件」中填入导出文件路径，点击「保存设置」，再预检或下载。
+4. 在 BGM Grab 的「Cookies 文件」中点击「选择文件…」选中导出的文件，点击「保存设置」，再预检或下载；也可以手动粘贴文件路径。
 
 扩展由用户手动触发，只在本机生成 Netscape 格式文件，不会上传 Cookie。导出文件包含可复用的登录凭据，请勿分享、上传或提交到 Git。若同时设置浏览器来源和 cookies 文件，优先使用 cookies 文件。
 
 ## 功能
 
-- **两种模式**：音频 MP3（`-x --audio-format mp3 --audio-quality 0`）或视频 MP4（`-f 'bv*+ba/b' --merge-output-format mp4`，最佳画质+音轨自动合并）
+- **两种模式**：音频 MP3（`-x --audio-format mp3 --audio-quality 0`）或视频 MP4（可选最高画质、1080p、720p、480p、360p，上限内取最佳视频流并合并音轨）
 - 粘贴链接（支持多行批量）→ 自动预检标题 / 时长
 - 串行队列下载，实时日志 + 进度条
 - 产物自动落到输出目录，可在 Finder / 文件管理器中显示
@@ -62,7 +64,7 @@ node server.mjs
 - 可选 `cookies.txt`：bot 验证时传入浏览器登录态，不展示 cookie 内容
 - 一键复制等效 yt-dlp 命令
 
-> 视频合并依赖 ffmpeg；默认取最高画质，4K 文件可能较大。音轨/画面格式由 YouTube 提供的流决定（实测 av1 + opus 可正常合并进 mp4）。
+> 视频合并依赖 ffmpeg；分辨率选项表示最高高度上限，若视频没有该高度会自动取更低的可用画质。默认取最高画质，4K 文件可能较大。
 
 ## 测试
 

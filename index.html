@@ -42,12 +42,12 @@
   .row.between { justify-content: space-between; }
   .spacer { flex: 1; }
   .hint { color: var(--muted); font-size: 12.5px; }
-  input[type=text], input[type=url], textarea {
+  input[type=text], input[type=url], textarea, select {
     font: inherit; color: var(--text); background: #fff;
     border: 1px solid #d2d2d7; border-radius: 9px; padding: 9px 11px;
     outline: none; transition: border-color .15s, box-shadow .15s;
   }
-  input:focus, textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,113,227,.13); }
+  input:focus, textarea:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,113,227,.13); }
   #outDir { flex: 1; min-width: 260px; font-family: var(--mono); font-size: 12.5px; }
   #urls { width: 100%; min-height: 130px; resize: vertical; font-family: var(--mono); font-size: 12.5px; line-height: 1.7; }
   #client { width: 150px; font-family: var(--mono); font-size: 12.5px; padding: 6px 9px; }
@@ -136,6 +136,11 @@
     </div>
     <div class="chips" id="chips"><span class="hint">检测中…</span></div>
     <div class="alert" id="alert" hidden></div>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" id="btnUpdateYtdlp" type="button">检查并更新 yt-dlp</button>
+      <a href="https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md" target="_blank" rel="noreferrer">yt-dlp 支持的网站</a>
+      <span class="hint" id="updateNote" hidden></span>
+    </div>
   </section>
 
   <section class="card">
@@ -160,6 +165,7 @@
       <label class="cookies" title="YouTube 触发 bots 验证时，填入浏览器导出的 Netscape cookies.txt 绝对路径">
         Cookies 文件 <input type="text" id="cookiesFile" spellcheck="false" placeholder="可选：/Users/me/Downloads/youtube_cookies.txt">
       </label>
+      <button class="ghost" id="btnPickCookies" type="button">选择文件…</button>
       <span class="hint" id="cookiesHint">未配置</span>
     </div>
     <div class="row" style="margin-top:8px">
@@ -191,6 +197,15 @@
       </label>
       <label>
         <input type="radio" name="mode" id="modeVideo" value="video"> 视频 MP4
+      </label>
+      <label id="videoQualityLabel" hidden>分辨率
+        <select id="videoQuality">
+          <option value="best">最高画质</option>
+          <option value="1080">最高 1080p</option>
+          <option value="720">最高 720p</option>
+          <option value="480">最高 480p</option>
+          <option value="360">最高 360p</option>
+        </select>
       </label>
       <label title="默认只下单个视频，避免误把整张播放列表拖下来">
         <input type="checkbox" id="allowPlaylist"> 允许整张播放列表
@@ -225,7 +240,7 @@
 
   <p class="hint" style="text-align:center;margin-top:20px">
     音频：<code>-x --audio-format mp3 --audio-quality 0</code> ·
-    视频：<code>-f 'bv*+ba/b' --merge-output-format mp4</code>（最佳画质+音轨合并）<br>
+    视频：按所选最高分辨率取最佳画面并合并音轨；低于上限时自动选更低的可用画质<br>
     换 <code>player_client</code> 可应对 YouTube 反爬策略变化；触发 bot 验证时可配 <code>--cookies</code>
   </p>
 </div>
@@ -283,6 +298,7 @@ function cfg() {
     cookiesFromBrowser: $('#cookiesBrowser').value,
     allowPlaylist: $('#allowPlaylist').checked,
     mode: currentMode(),
+    resolution: $('#videoQuality').value,
     urls: $('#urls').value.split(/[\n\r]+/).flatMap((l) => l.trim().split(/\s+/)).filter(Boolean),
   };
 }
@@ -290,6 +306,7 @@ function cfg() {
 function applyModeUI() {
   const video = currentMode() === 'video';
   $('#btnDownload').textContent = video ? '下载视频' : '下载音频';
+  $('#videoQualityLabel').hidden = !video;
 }
 
 function chip(label, value, state) {
@@ -492,10 +509,42 @@ async function startDownload() {
 }
 
 $('#btnRefresh').onclick = refreshAll;
+$('#btnUpdateYtdlp').onclick = async () => {
+  const button = $('#btnUpdateYtdlp');
+  const note = $('#updateNote');
+  button.disabled = true;
+  button.textContent = '正在检查…';
+  note.hidden = false;
+  note.textContent = '正在检查更新；若有新版会自动安装。';
+  try {
+    const result = await api('/api/update-ytdlp', {});
+    note.textContent = [result.message, result.output].filter(Boolean).join('\n');
+    await refreshAll();
+  } catch (e) {
+    note.textContent = '更新失败：' + e.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = '检查并更新 yt-dlp';
+  }
+};
 $('#btnCheckDir').onclick = () => checkDir().then(() => toast('已重新检测'));
 $('#btnOpenDir').onclick = () => api('/api/open', { path: $('#outDir').value.trim(), outDir: $('#outDir').value.trim() })
   .catch((e) => toast(e.message));
 $('#outDir').onchange = () => checkDir();
+$('#btnPickCookies').onclick = async () => {
+  const button = $('#btnPickCookies');
+  button.disabled = true;
+  try {
+    const result = await api('/api/pick-cookies', {});
+    if (result.cancelled) return;
+    $('#cookiesFile').value = result.path;
+    $('#cookiesHint').textContent = '已选择，点「保存设置」后生效';
+  } catch (e) {
+    toast('选择文件失败：' + e.message);
+  } finally {
+    button.disabled = false;
+  }
+};
 $('#btnSaveConfig').onclick = async () => {
   try {
     await api('/api/config', {

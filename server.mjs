@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_CLIENT, loadConfig, writeFileConfig, dirStatus, validOutDir, validUrl,
-  parseUrls, buildCopyCommand, sanitizeClient, sanitizeMode, outputExts,
+  parseUrls, buildCopyCommand, sanitizeClient, sanitizeMode, sanitizeResolution, outputExts,
   fileManagerBin, fileManagerArgs, outputTemplate, ytDlpChildEnv, buildExtractorArgs,
   downloadArgs, sanitizeCookiesFile, sanitizeCookiesFromBrowser, browserCookiesArgs,
 } from './config.mjs';
@@ -176,7 +176,7 @@ function diffFiles(before, after) {
 }
 
 async function runJob(job) {
-  const { urls, outDir, client, allowPlaylist, mode, cookiesFile, cookiesFromBrowser } = job;
+  const { urls, outDir, client, allowPlaylist, mode, cookiesFile, cookiesFromBrowser, resolution } = job;
   emit(job, { type: 'job_start', total: urls.length, outDir, mode });
   let okCount = 0, failCount = 0;
 
@@ -186,7 +186,7 @@ async function runJob(job) {
     emit(job, { type: 'item_start', index: i, total: urls.length, url, mode });
     const before = snapshotFiles(outDir, mode);
 
-    const args = [...downloadArgs(client, mode, cookiesFile, cookiesFromBrowser), '-o', outputTemplate(outDir)];
+    const args = [...downloadArgs(client, mode, cookiesFile, cookiesFromBrowser, resolution), '-o', outputTemplate(outDir)];
     if (!allowPlaylist) args.push('--no-playlist');
     args.push('--', url);
 
@@ -289,6 +289,35 @@ function launchDetached(bin, args) {
   } catch { /* ignore */ }
 }
 
+function pickCookiesFile() {
+  if (process.platform === 'darwin') {
+    const script = 'try\nPOSIX path of (choose file with prompt "Select a YouTube cookies.txt file")\non error number -128\n"__BGM_PICK_CANCELLED__"\nend try';
+    const r = spawnSync('/usr/bin/osascript', ['-e', script], { encoding: 'utf8', timeout: 120000 });
+    if (r.error) throw r.error;
+    if (r.status !== 0) throw new Error((r.stderr || '系统文件选择器无法启动').trim());
+    const selected = (r.stdout || '').trim();
+    return selected === '__BGM_PICK_CANCELLED__' ? '' : selected;
+  }
+  if (process.platform === 'win32') {
+    const script = '[void][Reflection.Assembly]::LoadWithPartialName("System.Windows.Forms"); $d = New-Object System.Windows.Forms.OpenFileDialog; $d.Filter = "Netscape cookies (*.txt)|*.txt|All files (*.*)|*.*"; if ($d.ShowDialog() -eq "OK") { [Console]::Write($d.FileName) }';
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-STA', '-Command', script], { encoding: 'utf8', timeout: 120000 });
+    if (r.error) throw r.error;
+    if (r.status !== 0) throw new Error((r.stderr || '系统文件选择器无法启动').trim());
+    return (r.stdout || '').trim();
+  }
+  for (const [bin, args] of [
+    ['zenity', ['--file-selection', '--title=Select a YouTube cookies.txt file', '--file-filter=Netscape cookies | *.txt']],
+    ['kdialog', ['--getopenfilename', '', '*.txt|Netscape cookies (*.txt)']],
+  ]) {
+    const r = spawnSync(bin, args, { encoding: 'utf8', timeout: 120000 });
+    if (r.error?.code === 'ENOENT') continue;
+    if (r.error) throw r.error;
+    if (r.status !== 0) return '';
+    return (r.stdout || '').trim();
+  }
+  throw new Error('未找到系统文件选择器（请安装 zenity 或 kdialog）');
+}
+
 /* ---------------- HTTP 路由 ---------------- */
 
 const server = http.createServer(async (req, res) => {
@@ -316,6 +345,15 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const outDir = body.outDir || CFG.outDir;
       return json(res, 200, { dir: dirStatus(outDir, CFG.strictVolume), valid: validOutDir(outDir) });
+    }
+
+    if (req.method === 'POST' && p === '/api/pick-cookies') {
+      await readBody(req);
+      const selected = pickCookiesFile();
+      if (!selected) return json(res, 200, { cancelled: true });
+      const file = sanitizeCookiesFile(selected);
+      if (!file) return json(res, 400, { error: '选择的路径不是普通文件' });
+      return json(res, 200, { path: file });
     }
 
     if (req.method === 'POST' && p === '/api/config') {
@@ -353,6 +391,39 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { configPath: CFG.configPath, saved, note: '端口变更需重启服务生效' });
     }
 
+    if (req.method === 'POST' && p === '/api/update-ytdlp') {
+      await readBody(req);
+      const bin = ytDlp();
+      if (!bin) return json(res, 200, { ok: false, message: '未找到 yt-dlp，无法检查更新。' });
+      const lines = [];
+      const r = await runProcess(bin, ['--update'], {
+        timeoutMs: 180000,
+        onLine: (line) => lines.push(line),
+        onStderrLine: (line) => lines.push(line),
+      });
+      const output = lines.join('\n').trim();
+      const reportedVersion = output.match(/\b20\d{2}\.\d{2}\.\d{2}\b/g)?.at(-1);
+      VERSION = reportedVersion || versionOf(bin);
+      if (r.error) {
+        return json(res, 200, { ok: false, message: r.error, output, version: VERSION });
+      }
+      if (/installed with pip|use pip to update|package manager/i.test(output)) {
+        return json(res, 200, {
+          ok: false,
+          message: '此 yt-dlp 由 pip 或系统包管理器安装，内置更新器不能替它升级。请使用原安装方式更新。',
+          output,
+          version: VERSION,
+        });
+      }
+      const ok = r.code === 0;
+      return json(res, 200, {
+        ok,
+        message: ok ? 'yt-dlp 更新检查完成。' : `更新器退出码 ${r.code}`,
+        output,
+        version: VERSION,
+      });
+    }
+
     if (req.method === 'POST' && p === '/api/probe') {
       if (!ytDlp()) return json(res, 500, { error: '未找到 yt-dlp，请设置 YT_DLP 或在页面配置' });
       const body = await readBody(req);
@@ -387,6 +458,7 @@ const server = http.createServer(async (req, res) => {
           client: sanitizeClient(body.client || CFG.client),
           allowPlaylist: !!body.allowPlaylist,
           mode: sanitizeMode(body.mode),
+          resolution: sanitizeResolution(body.resolution),
           cookiesFile: ck.value,
           cookiesFromBrowser: sanitizeCookiesFromBrowser(body.cookiesFromBrowser ?? CFG.cookiesFromBrowser),
         }),
@@ -416,6 +488,7 @@ const server = http.createServer(async (req, res) => {
         client: sanitizeClient(body.client || CFG.client),
         allowPlaylist: !!body.allowPlaylist,
         mode: sanitizeMode(body.mode),
+        resolution: sanitizeResolution(body.resolution),
         cookiesFile: ck.value,
         clients: new Set(), history: [], status: 'running',
         cancelled: false, createdAt: Date.now(),
