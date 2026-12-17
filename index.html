@@ -276,6 +276,62 @@
     overflow: hidden;
   }
 
+  .settings-disclosure {
+    margin-top: 4px;
+  }
+
+  .settings-disclosure > summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 58px;
+    padding: 0 20px;
+    cursor: pointer;
+    list-style: none;
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .settings-disclosure > summary::-webkit-details-marker { display: none; }
+
+  .settings-disclosure > summary .hint {
+    margin-left: auto;
+    font-weight: 400;
+  }
+
+  .settings-chevron {
+    flex: 0 0 auto;
+    color: var(--text-muted);
+    transition: transform 0.18s var(--ease);
+  }
+
+  .settings-disclosure[open] > summary {
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .settings-disclosure[open] .settings-chevron {
+    transform: rotate(180deg);
+  }
+
+  .settings-content {
+    padding: 4px 16px 16px;
+  }
+
+  .settings-content > .card {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .settings-content > .card:last-child { border-bottom: 0; }
+
+  .settings-content > .card .card-header { padding-left: 4px; padding-right: 4px; }
+  .settings-content > .card .card-body,
+  .settings-content > .card .card-section,
+  .settings-content > .card .card-footer { padding-left: 4px; padding-right: 4px; }
+
   .card-header {
     display: flex;
     align-items: center;
@@ -1213,6 +1269,9 @@
       padding-left: 16px;
       padding-right: 16px;
     }
+
+    .settings-disclosure > summary { padding: 0 16px; }
+    .settings-content { padding: 4px 12px 12px; }
   }
 
   @media (max-width: 520px) {
@@ -1270,7 +1329,7 @@
           <h1>MediaGrab</h1>
           <span class="local-pill" title="本地服务，仅监听回环地址">127.0.0.1</span>
         </div>
-        <p class="sub">粘贴 YouTube 链接，转为高音质 MP3 或 MP4，直接落入剪辑素材盘。</p>
+        <p class="sub">粘贴媒体链接，选择 MP3 或 MP4，直接保存到素材盘。</p>
       </div>
     </div>
     <a class="header-link" href="https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md" target="_blank" rel="noreferrer">
@@ -1282,43 +1341,7 @@
     </a>
   </header>
 
-  <!-- 1. 环境状态条：紧凑高信噪比，优先确认依赖与外置盘挂载 -->
-  <section class="card" aria-label="环境检查">
-    <div class="card-header">
-      <div class="card-header-title">
-        <svg class="ico card-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-        </svg>
-        <h2>运行环境</h2>
-      </div>
-      <div class="row">
-        <button class="subtle sm" id="btnUpdateYtdlp" type="button">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span id="btnUpdateLabel">检查并更新 yt-dlp</span>
-        </button>
-        <button class="ghost sm" id="btnRefresh" type="button">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-            <path d="M3 3v5h5"/>
-            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
-            <path d="M16 16h5v5"/>
-          </svg>
-          <span>重新检测</span>
-        </button>
-      </div>
-    </div>
-    <div class="card-body">
-      <div class="chips" id="chips"><span class="hint">检测中…</span></div>
-      <div class="alert" id="alert" hidden></div>
-      <div class="update-note" id="updateNote" hidden></div>
-    </div>
-  </section>
-
-  <!-- 2. 核心工作台：粘贴链接、选择音频/视频模式并一键抓取 -->
+  <!-- 核心工作台：打开页面即可粘贴链接和开始下载 -->
   <section class="card" aria-label="链接抓取">
     <div class="card-header">
       <div class="card-header-title">
@@ -1326,12 +1349,12 @@
           <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
           <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
         </svg>
-        <h2>抓取链接</h2>
+        <h2>下载素材</h2>
       </div>
-      <span class="kbd-hint">一行一个，支持批量 <kbd>⌘</kbd><kbd>↵</kbd></span>
+      <span class="kbd-hint">粘贴一个或多个链接，每行一个</span>
     </div>
     <div class="card-body">
-      <textarea id="urls" spellcheck="false" placeholder="https://www.youtube.com/watch?v=fbszJJr9I9U"></textarea>
+      <textarea id="urls" spellcheck="false" placeholder="粘贴视频或音频链接…"></textarea>
       <div class="opts">
         <div class="opts-left">
           <div class="segmented" role="radiogroup" aria-label="下载模式">
@@ -1393,7 +1416,7 @@
     </div>
   </section>
 
-  <!-- 3. 预检结果：紧贴抓取框下方，即时反馈标题与时长 -->
+  <!-- 预检结果：紧贴下载区即时反馈 -->
   <section class="card" id="probeCard" hidden aria-label="预检结果">
     <div class="card-header">
       <div class="card-header-title">
@@ -1409,7 +1432,7 @@
     </div>
   </section>
 
-  <!-- 4. 任务进度与终端输出：实时进度条、深色终端日志、成品文件列表 -->
+  <!-- 任务进度与下载结果 -->
   <section class="card" id="jobCard" hidden aria-label="下载任务">
     <div class="card-header">
       <div class="card-header-title">
@@ -1433,7 +1456,16 @@
     </div>
   </section>
 
-  <!-- 5. 输出目录与高级配置：基础落盘路径与反爬认证清晰分区 -->
+  <!-- 按需展开的配置与运行环境 -->
+  <details class="card settings-disclosure" id="settingsDisclosure">
+    <summary>
+      <span>设置与运行环境</span>
+      <span class="hint">保存位置、登录状态、依赖检查</span>
+      <svg class="ico settings-chevron" viewBox="0 0 24 24" aria-hidden="true">
+        <polyline points="6 9 12 15 18 9"/>
+      </svg>
+    </summary>
+    <div class="settings-content">
   <section class="card" aria-label="输出目录与设置">
     <div class="card-header">
       <div class="card-header-title">
@@ -1520,6 +1552,43 @@
       <button class="ghost" id="btnSaveConfig" type="button">保存设置</button>
     </div>
   </section>
+
+  <section class="card" aria-label="环境检查">
+    <div class="card-header">
+      <div class="card-header-title">
+        <svg class="ico card-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+        </svg>
+        <h2>运行环境</h2>
+      </div>
+      <div class="row">
+        <button class="subtle sm" id="btnUpdateYtdlp" type="button">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span id="btnUpdateLabel">检查并更新 yt-dlp</span>
+        </button>
+        <button class="ghost sm" id="btnRefresh" type="button">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+            <path d="M16 16h5v5"/>
+          </svg>
+          <span>重新检测</span>
+        </button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chips" id="chips"><span class="hint">检测中…</span></div>
+      <div class="alert" id="alert" hidden></div>
+      <div class="update-note" id="updateNote" hidden></div>
+    </div>
+  </section>
+    </div>
+  </details>
 
   <!-- 页脚参数说明 -->
   <footer class="page-footnote">
